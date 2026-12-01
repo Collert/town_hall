@@ -1,13 +1,19 @@
+from datetime import timedelta
+
 from django.contrib import messages
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from education.models import Quiz, QuizQuestion, Skill, TrainingLesson, TrainingModule, TrainingTopic
+from base.email import notify, text_to_html
+from base.models import Notification
+from education.models import Quiz, QuizQuestion, Skill, TrainingLesson, TrainingModule, TrainingModuleCompletion, TrainingTopic
 
 from ..decorators import staff_required
 from ..forms import LessonForm, QuizForm, QuizQuestionForm, TrainingModuleForm
@@ -110,8 +116,68 @@ def module_edit(request, module_id=None):
             'completion_count': module.completions.count(),
             'started_count': module.started_by.count(),
             'role_count': module.roles.count(),
+            'completers': _completers(module),
         })
     return render(request, 'console/module_edit.html', context)
+
+
+def _completers(module):
+    """Completions of ``module``, newest first, each with ``.expired`` set."""
+    completions = list(module.completions.select_related('user__profile'))
+    cutoff = timezone.now() - timedelta(days=module.expires_after_days) if module.expires_after_days else None
+    for completion in completions:
+        completion.expired = bool(cutoff and completion.completed_at < cutoff)
+    return completions
+
+
+def _current_completer_ids(module):
+    completions = TrainingModuleCompletion.objects.filter(training_module=module)
+    if module.expires_after_days:
+        completions = completions.filter(completed_at__gte=timezone.now() - timedelta(days=module.expires_after_days))
+    return completions.values_list('user_id', flat=True)
+
+
+def _invitable(module):
+    """Active people who can see the module and don't hold a current completion of it."""
+    people = User.objects.filter(is_active=True).exclude(pk__in=_current_completer_ids(module))
+    if module.staff_only:
+        people = people.filter(is_staff=True)
+    return people
+
+
+@staff_required
+def module_invite_search(request, module_id):
+    module = get_object_or_404(TrainingModule, pk=module_id)
+    query = request.GET.get('q', '').strip()
+    people = []
+    if query:
+        people = (_invitable(module).select_related('profile').filter(
+            Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(username__icontains=query)
+            | Q(email__icontains=query) | Q(profile__id_code=query)
+        ).order_by('first_name', 'last_name', 'username')[:8])
+    return render(request, 'console/partials/module_invite_results.html', {
+        'module': module, 'people': people, 'query': query,
+    })
+
+
+@staff_required
+@require_POST
+def module_invite(request, module_id):
+    """Send one person a notification and the "Message to a volunteer" email asking them to
+    take this module."""
+    module = get_object_or_404(TrainingModule, pk=module_id)
+    person = get_object_or_404(_invitable(module), pk=request.POST.get('user_id'))
+    link = request.build_absolute_uri(reverse('module_overview', args=[module.pk]))
+    text = _('You are invited to take the "%(module)s" training module.') % {'module': module.title}
+    Notification.objects.create(user=person, message=text[:255], link=link)
+    notify('volunteer_message', person, {'message': text, 'message_html': text_to_html(text), 'link': link})
+    name = person.get_full_name() or person.username
+    messages.success(request, _('Invitation sent to %(name)s.') % {'name': name})
+    if request.headers.get('HX-Request') == 'true':
+        return render(request, 'console/partials/module_invite_row.html', {
+            'module': module, 'person': person, 'invited': True,
+        })
+    return redirect(reverse('console_module_edit', args=[module.pk]) + '#completed-by')
 
 
 @staff_required

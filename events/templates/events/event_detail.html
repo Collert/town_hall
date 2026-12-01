@@ -88,15 +88,15 @@
                         <h3 class="impact-bento-value">{{ event.role_slots.count }}</h3>
                     </div>
                     <p class="impact-bento-desc">
-                        {% blocktranslate count counter=event.role_slots.count %}Open role available{% plural %}Open roles available{% endblocktranslate %}
+                        {% blocktranslate count counter=event.role_slots.count %}Shift available{% plural %}Shifts available{% endblocktranslate %}
                     </p>
                 </div>
             </div>
 
-            <!-- Open Volunteer Roles -->
+            <!-- Volunteer Roles -->
             <div class="event-section" id="roles">
                 <div class="section-header-row">
-                    <h2 class="section-title">{% trans "Open Volunteer Roles" %}</h2>
+                    <h2 class="section-title">{% trans "Volunteer Roles" %}</h2>
                     <p class="section-subtitle">
                         {% blocktranslate count counter=role_slots|length %}{{ counter }} Role Available{% plural %}{{ counter }} Roles Available{% endblocktranslate %}
                     </p>

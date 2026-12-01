@@ -51,7 +51,9 @@
         </div>
 
         {% if profile.bio %}
-        <p class="profile-bio">{{ profile.bio }}</p>
+        <p class="profile-bio is-collapsed" id="profile-bio">{{ profile.bio }}</p>
+        <button type="button" class="profile-bio-toggle" id="profile-bio-toggle" aria-controls="profile-bio" aria-expanded="false" hidden
+                data-more="{% trans 'Expand bio' %}" data-less="{% trans 'Show less' %}">{% trans "Expand bio" %}</button>
         {% endif %}
       </div>
 
@@ -404,6 +406,23 @@
 
 {% block extra_js %}
 <script>
+(function () {
+  // Long bios start clamped to a few lines; the toggle only shows when text is cut off.
+  const bio = document.getElementById('profile-bio');
+  const toggle = document.getElementById('profile-bio-toggle');
+  if (!bio || !toggle) return;
+  if (bio.scrollHeight <= bio.clientHeight + 1) {
+    bio.classList.remove('is-collapsed');
+    return;
+  }
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    const collapsed = bio.classList.toggle('is-collapsed');
+    toggle.textContent = collapsed ? toggle.dataset.more : toggle.dataset.less;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+  });
+})();
+
 (function () {
   const btn = document.getElementById('share-profile-btn');
   if (!btn) return;

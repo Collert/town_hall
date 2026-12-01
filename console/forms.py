@@ -279,21 +279,11 @@ class TrainingModuleForm(TranslatedFormMixin, forms.ModelForm):
     class Meta:
         model = TrainingModule
         fields = translated_fields('title', 'description') + [
-            'icon', 'topic', 'photo', 'expires_after_days', 'complexity_level', 'published', 'staff_only',
+            'icon', 'topic', 'photo', 'expires_after_days', 'published', 'staff_only',
         ]
-        widgets = {
-            'complexity_level': forms.NumberInput(attrs={'min': 0, 'max': 4}),
-        }
         labels = {
             'expires_after_days': _('Certificate valid for (days)'),
-            'complexity_level': _('Complexity (0-4)'),
         }
-
-    def clean_complexity_level(self):
-        level = self.cleaned_data['complexity_level']
-        if not 0 <= level <= 4:
-            raise forms.ValidationError(_('Complexity must be between 0 and 4.'))
-        return level
 
 
 class LessonForm(TranslatedFormMixin, forms.ModelForm):

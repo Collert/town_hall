@@ -211,10 +211,13 @@ Open **Training Modules > New Module**:
 - **Staff only**: hides the module from volunteers. This guide is staff only.
 - **Certificate valid for (days)**: leave empty if completion never expires. When it expires the
   volunteer must take it again to stay eligible for roles that require it.
-- **Complexity (0-4)**: a rough difficulty rating shown to volunteers.
 
 Save the overview first; then use the **Module Structure** panel to **Add Lesson** and **Add Quiz**.
 The arrows next to each item change the order.
+
+At the bottom, **Completed by** lists everyone who has finished the module (expired completions are
+marked). Search for someone under **Invite a volunteer to take this training** and press **Invite** to
+send them a notification and an email linking to the module.
 
 ## Lessons
 

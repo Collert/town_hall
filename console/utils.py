@@ -10,7 +10,7 @@ from modeltranslation.utils import build_localized_fieldname
 
 from base.models import Endorsement
 from education.models import TrainingModuleCompletion
-from events.models import EventRoleSlot
+from events.models import EventRoleSlot, SlotSignup
 from jobs.models import Shift
 
 LANGUAGE_CODES = [code for code, _name in settings.LANGUAGES]
@@ -52,6 +52,12 @@ def with_custom_icon(data):
     if custom:
         data['icon'] = custom
     return data
+
+
+def volunteer_users():
+    """Everyone the console counts as a volunteer: all non-staff accounts. The dashboard and
+    the Volunteer Pool both show this number, so keep them on this one definition."""
+    return User.objects.filter(is_staff=False)
 
 
 def ids_from(querydict, name):
@@ -134,7 +140,8 @@ def hours_between(start, end):
 
 
 def activity_feed(limit=8, event=None):
-    """Recent check-ins/outs, training completions, endorsements and sign-ups."""
+    """Recent check-ins/outs and, without ``event``, role sign-ups, training completions,
+    endorsements and new accounts."""
     items = []
 
     shifts = Shift.objects.select_related('user', 'role', 'event_role_slot__event').order_by('-start_time')
@@ -153,6 +160,13 @@ def activity_feed(limit=8, event=None):
             })
 
     if not event:
+        signups = SlotSignup.objects.select_related('user', 'slot__role', 'slot__event').order_by('-created_at')
+        for signup in signups[:limit]:
+            items.append({
+                'time': signup.created_at, 'user': signup.user, 'kind': 'signup',
+                'text': _('signed up as %(role)s for') % {'role': signup.slot.role.name},
+                'target': signup.slot.event.title, 'accent': True,
+            })
         for completion in TrainingModuleCompletion.objects.select_related('user', 'training_module').order_by('-completed_at')[:limit]:
             items.append({
                 'time': completion.completed_at, 'user': completion.user, 'kind': 'training',

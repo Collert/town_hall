@@ -1,0 +1,8 @@
+{% load i18n %}
+<ul class="c-list module-invite-results" id="module-invite-results">
+    {% for person in people %}
+    {% include 'console/partials/module_invite_row.html' %}
+    {% empty %}
+    {% if query %}<li class="c-muted module-invite-empty">{% trans "No one found who still needs this module." %}</li>{% endif %}
+    {% endfor %}
+</ul>

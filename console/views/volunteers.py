@@ -22,7 +22,7 @@ from jobs.models import Role, Shift
 
 from ..decorators import staff_required
 from ..forms import NewVolunteerForm, VolunteerProfileForm, VolunteerUserForm
-from ..utils import activity_feed, ids_from, page_window, paginate, posted_ids
+from ..utils import activity_feed, ids_from, page_window, paginate, posted_ids, volunteer_users
 
 ACTIVE_WINDOW_DAYS = 90
 
@@ -64,6 +64,8 @@ def _volunteer_page(request):
     elif status == 'deactivated':
         users = users.filter(is_active=False)
 
+    sort, users = _sorted(request.GET.get('sort', ''), users, recent)
+
     page = paginate(request, users, per_page=10)
     ids = [u.pk for u in page]
     totals = _hours_by_user(ids)
@@ -76,7 +78,34 @@ def _volunteer_page(request):
         user.total_hours = round(totals.get(user.pk, 0), 1)
         user.week_hours = round(weekly.get(user.pk, 0), 1)
         user.shift_count = shift_counts.get(user.pk, 0)
-    return {'page': page, 'pages': page_window(page), 'query': query, 'status': status}
+    return {'page': page, 'pages': page_window(page), 'query': query, 'status': status, 'sort': sort}
+
+
+# Column sorts for the pool table. ``key`` is each column's natural order (names A-Z, active
+# people first, most skills first, most hours first); ``-key`` reverses it.
+VOLUNTEER_SORTS = ('name', 'status', 'skills', 'hours')
+
+
+def _sorted(sort, users, recent):
+    key = sort.lstrip('-')
+    if key not in VOLUNTEER_SORTS:
+        sort = key = 'name'
+    reverse = sort.startswith('-')
+    if key == 'name':
+        return sort, users.reverse() if reverse else users
+    if key == 'skills':
+        direction = '' if reverse else '-'
+        return sort, users.annotate(skill_total=Count('profile__skills', distinct=True)).order_by(
+            f'{direction}skill_total', 'first_name', 'last_name', 'username')
+    # Status and hours are worked out in Python; the sort is stable, so ties stay A-Z.
+    users = list(users)
+    if key == 'status':
+        rank = {True: 0, False: 1}
+        users.sort(key=lambda u: 2 if not u.is_active else rank[u.pk in recent], reverse=reverse)
+    else:
+        totals = _hours_by_user([u.pk for u in users])
+        users.sort(key=lambda u: -totals.get(u.pk, 0), reverse=reverse)
+    return sort, users
 
 
 @staff_required
@@ -85,20 +114,19 @@ def volunteer_list(request):
     if request.headers.get('HX-Request') == 'true':
         return render(request, 'console/partials/volunteer_table.html', context)
 
-    volunteers = User.objects.exclude(pk=request.user.pk)
+    volunteers = volunteer_users()
     total = volunteers.count()
-    month_ago = timezone.now() - timedelta(days=30)
-    active_month = len(
-        set(Shift.objects.filter(start_time__gte=month_ago).values_list('user_id', flat=True))
-        | set(TrainingModuleCompletion.objects.filter(completed_at__gte=month_ago).values_list('user_id', flat=True))
-    )
+    # The same people the table lists under the "Active" status filter.
+    listed = User.objects.exclude(pk=request.user.pk).filter(is_active=True)
+    active_count = listed.filter(pk__in=_recently_active_ids()).count()
+    listed_count = listed.count()
     four_weeks = _hours_by_user(volunteers.values_list('pk', flat=True), since=timezone.now() - timedelta(days=28))
     avg_weekly = round(sum(four_weeks.values()) / len(four_weeks) / 4, 1) if four_weeks else 0
     context.update({
         'total_volunteers': total,
         'new_this_quarter': volunteers.filter(date_joined__gte=timezone.now() - timedelta(days=90)).count(),
-        'active_month': active_month,
-        'active_percent': round(active_month / total * 100) if total else 0,
+        'active_count': active_count,
+        'active_percent': round(active_count / listed_count * 100) if listed_count else 0,
         'avg_weekly_hours': avg_weekly,
         'top_skills': Skill.objects.annotate(n=Count('user_profiles')).filter(n__gt=0).order_by('-n')[:6],
         'new_form': NewVolunteerForm(),
@@ -188,7 +216,8 @@ def volunteer_detail(request, user_id):
         'total_hours': round(sum(s.duration() for s in shifts), 1),
         'completed_modules': len(completions),
         'tracked_modules': len(training),
-        'events_attended': EventRoleSlot.objects.filter(signups=volunteer, event__end_date__lt=now).values('event').distinct().count(),
+        # Events with at least one shift they turned up for; no-shows don't count.
+        'events_attended': len({slot.event_id for slot in record.attended}),
         'training': training,
         'history': shifts if show_all else shifts[:4],
         'history_more': max(0, len(shifts) - 4) if not show_all else 0,

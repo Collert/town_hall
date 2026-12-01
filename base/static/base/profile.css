@@ -127,6 +127,30 @@
     margin: 0;
 }
 
+.profile-bio.is-collapsed {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+}
+
+.profile-bio-toggle {
+    align-self: flex-start;
+    padding: 0;
+    background: none;
+    border: none;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary-vivid);
+    cursor: pointer;
+}
+
+.profile-bio-toggle:hover {
+    text-decoration: underline;
+}
+
 /* Action buttons */
 .profile-actions {
     display: flex;

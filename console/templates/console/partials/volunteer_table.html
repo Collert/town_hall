@@ -1,13 +1,15 @@
 {% load i18n avatar_tags console_tags %}
 <div id="volunteer-table" class="c-table-wrap">
+    {# Keeps the chosen sort when the search or status filter changes. #}
+    <input type="hidden" name="sort" value="{{ sort }}" form="pool-filters">
     {% if page.object_list %}
     <table class="c-table">
         <thead>
             <tr>
-                <th>{% trans "Volunteer Name" %}</th>
-                <th>{% trans "Status" %}</th>
-                <th>{% trans "Primary Skills" %}</th>
-                <th>{% trans "Total Hours" %}</th>
+                {% trans "Volunteer Name" as label %}{% include 'console/partials/sort_header.html' with key='name' %}
+                {% trans "Status" as label %}{% include 'console/partials/sort_header.html' with key='status' %}
+                {% trans "Primary Skills" as label %}{% include 'console/partials/sort_header.html' with key='skills' %}
+                {% trans "Total Hours" as label %}{% include 'console/partials/sort_header.html' with key='hours' %}
                 <th class="num">{% trans "Actions" %}</th>
             </tr>
         </thead>
