@@ -11,6 +11,6 @@ dj-database-url
 django-storages[s3]
 gunicorn
 psycopg[binary]
-sentry-sdk
+sentry-sdk>=2,<3  # 3.x removed send_default_pii and the other options settings.py uses
 pywebpush
 tzdata>=2026.6
