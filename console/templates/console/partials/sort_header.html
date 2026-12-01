@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+A sortable column header for the Volunteer Pool table. Needs key, label and sort (the current
+sort). The first click sorts by the column's natural order (names A-Z, everything else highest
+first); clicking it again reverses it.
+{% endcomment %}{% url 'console_volunteers' as list_url %}{% with reversed='-'|add:key %}{% if sort == key %}{% with next=reversed %}{% include 'console/partials/sort_header_cell.html' %}{% endwith %}{% else %}{% with next=key %}{% include 'console/partials/sort_header_cell.html' %}{% endwith %}{% endif %}{% endwith %}

@@ -3258,3 +3258,32 @@ class FeedbackFixesTests(ConsoleFixture):
         self.assertContains(profile, 'profile-bio-toggle')
         edit = self.client.get(reverse('edit_profile'))
         self.assertNotContains(edit, 'account-location')
+
+    def test_pool_columns_sort(self):
+        Shift.objects.create(user=self.mate, role=self.perm_role)  # open shift: no hours
+        url = reverse('console_volunteers')
+        names = lambda r: [u.pk for u in r.context['page']]
+        default = self.client.get(url, **HTMX)
+        self.assertEqual(default.context['sort'], 'name')
+        self.assertEqual(names(self.client.get(url + '?sort=-name', **HTMX)), list(reversed(names(default))))
+        hours = names(self.client.get(url + '?sort=hours', **HTMX))
+        self.assertEqual(hours[0], self.vol.pk)  # the only person with finished shifts
+        self.assertEqual(names(self.client.get(url + '?sort=-hours', **HTMX))[-1], self.vol.pk)
+        self.client.post(reverse('console_volunteer_status', args=[self.mate.pk]))
+        self.assertEqual(names(self.client.get(url + '?sort=status', **HTMX))[-1], self.mate.pk)
+        Skill.objects.create(name='Cooking')
+        self.vol.profile.skills.add(Skill.objects.get(name='Cooking'))
+        self.assertEqual(names(self.client.get(url + '?sort=skills', **HTMX))[0], self.vol.pk)
+        page = self.client.get(url + '?sort=hours&status=active')
+        self.assertContains(page, 'aria-sort="descending"')
+        self.assertContains(page, 'value="hours" form="pool-filters"')
+        self.assertEqual(self.client.get(url + '?sort=bogus', **HTMX).context['sort'], 'name')
+
+    def test_dashboard_feed_shows_signups(self):
+        SlotSignup.objects.create(slot=self.slot, user=self.mate)
+        feed = self.client.get(reverse('console_dashboard')).context['activity']
+        self.assertTrue(any(i['kind'] == 'signup' and i['user'] == self.mate for i in feed))
+
+    def test_module_editor_has_no_complexity_field(self):
+        response = self.client.get(reverse('console_module_edit', args=[self.module.pk]))
+        self.assertNotIn('complexity_level', response.context['form'].fields)

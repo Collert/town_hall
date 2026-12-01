@@ -64,6 +64,8 @@ def _volunteer_page(request):
     elif status == 'deactivated':
         users = users.filter(is_active=False)
 
+    sort, users = _sorted(request.GET.get('sort', ''), users, recent)
+
     page = paginate(request, users, per_page=10)
     ids = [u.pk for u in page]
     totals = _hours_by_user(ids)
@@ -76,7 +78,34 @@ def _volunteer_page(request):
         user.total_hours = round(totals.get(user.pk, 0), 1)
         user.week_hours = round(weekly.get(user.pk, 0), 1)
         user.shift_count = shift_counts.get(user.pk, 0)
-    return {'page': page, 'pages': page_window(page), 'query': query, 'status': status}
+    return {'page': page, 'pages': page_window(page), 'query': query, 'status': status, 'sort': sort}
+
+
+# Column sorts for the pool table. ``key`` is each column's natural order (names A-Z, active
+# people first, most skills first, most hours first); ``-key`` reverses it.
+VOLUNTEER_SORTS = ('name', 'status', 'skills', 'hours')
+
+
+def _sorted(sort, users, recent):
+    key = sort.lstrip('-')
+    if key not in VOLUNTEER_SORTS:
+        sort = key = 'name'
+    reverse = sort.startswith('-')
+    if key == 'name':
+        return sort, users.reverse() if reverse else users
+    if key == 'skills':
+        direction = '' if reverse else '-'
+        return sort, users.annotate(skill_total=Count('profile__skills', distinct=True)).order_by(
+            f'{direction}skill_total', 'first_name', 'last_name', 'username')
+    # Status and hours are worked out in Python; the sort is stable, so ties stay A-Z.
+    users = list(users)
+    if key == 'status':
+        rank = {True: 0, False: 1}
+        users.sort(key=lambda u: 2 if not u.is_active else rank[u.pk in recent], reverse=reverse)
+    else:
+        totals = _hours_by_user([u.pk for u in users])
+        users.sort(key=lambda u: -totals.get(u.pk, 0), reverse=reverse)
+    return sort, users
 
 
 @staff_required

@@ -1,0 +1,6 @@
+<th class="pool-sortable {% if sort == key or sort == reversed %}is-sorted{% endif %}"{% if sort == key %} aria-sort="{% if key == 'name' %}ascending{% else %}descending{% endif %}"{% elif sort == reversed %} aria-sort="{% if key == 'name' %}descending{% else %}ascending{% endif %}"{% endif %}>
+    <a href="{{ list_url }}{% querystring sort=next page=None %}" hx-get="{{ list_url }}{% querystring sort=next page=None %}" hx-target="#volunteer-table" hx-swap="outerHTML" hx-push-url="true">
+        {{ label }}
+        <span class="material-symbols-outlined" aria-hidden="true">{% if sort == key %}{% if key == 'name' %}arrow_upward{% else %}arrow_downward{% endif %}{% elif sort == reversed %}{% if key == 'name' %}arrow_downward{% else %}arrow_upward{% endif %}{% else %}unfold_more{% endif %}</span>
+    </a>
+</th>

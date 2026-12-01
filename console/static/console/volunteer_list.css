@@ -82,8 +82,37 @@
 }
 
 .pool-filter .c-select {
-    padding: 0.6rem 1rem;
+    padding: 0.6rem 1.5rem 0.6rem 1.1rem;
     border-radius: 9999px;
+}
+
+/* Wide enough for long email addresses and the whole placeholder. */
+.pool-filters .c-search {
+    flex: 1 1 24rem;
+    max-width: 36rem;
+}
+
+.pool-sortable a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.pool-sortable a:hover,
+.pool-sortable.is-sorted a {
+    color: var(--color-text-primary);
+}
+
+.pool-sortable .material-symbols-outlined {
+    font-size: 1rem;
+    opacity: 0.5;
+}
+
+.pool-sortable.is-sorted .material-symbols-outlined {
+    opacity: 1;
+    color: var(--color-primary-vivid);
 }
 
 .pool-hours-note {

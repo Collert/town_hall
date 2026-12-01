@@ -80,7 +80,6 @@
                     {% trans "Hidden from volunteers, e.g. guides for running Town Hall" as staff_hint %}
                     {% include 'console/partials/toggle.html' with field=form.staff_only title=_("Staff only") hint=staff_hint %}
                     {% include 'console/partials/field.html' with field=form.expires_after_days %}
-                    {% include 'console/partials/field.html' with field=form.complexity_level %}
                 </div>
                 {% if module %}
                 <dl class="module-facts">
