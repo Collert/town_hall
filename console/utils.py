@@ -54,6 +54,12 @@ def with_custom_icon(data):
     return data
 
 
+def volunteer_users():
+    """Everyone the console counts as a volunteer: all non-staff accounts. The dashboard and
+    the Volunteer Pool both show this number, so keep them on this one definition."""
+    return User.objects.filter(is_staff=False)
+
+
 def ids_from(querydict, name):
     """Integer ids from a repeated GET/POST field, ignoring junk, order preserved."""
     ids = []

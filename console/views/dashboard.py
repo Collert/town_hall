@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.contrib.auth.models import User
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -8,14 +7,14 @@ from events.models import Event
 from education.models import UserCertification
 
 from ..decorators import staff_required
-from ..utils import activity_feed, hours_between, unfilled_slot_count, week_bounds
+from ..utils import activity_feed, hours_between, unfilled_slot_count, volunteer_users, week_bounds
 
 
 @staff_required
 def dashboard(request):
     now = timezone.now()
     upcoming = Event.objects.filter(end_date__gte=now).select_related('venue').order_by('start_date')
-    volunteers = User.objects.filter(is_active=True, is_staff=False)
+    volunteers = volunteer_users()
     week_start, week_end = week_bounds()
 
     hour = timezone.localtime(now).hour
@@ -24,7 +23,7 @@ def dashboard(request):
     today = timezone.localdate()
     return render(request, 'console/dashboard.html', {
         'greeting': greeting,
-        'active_volunteers': volunteers.count(),
+        'volunteer_count': volunteers.count(),
         'new_volunteers': volunteers.filter(date_joined__gte=now - timedelta(days=30)).count(),
         'upcoming_count': upcoming.count(),
         'unfilled_roles': unfilled_slot_count(upcoming),

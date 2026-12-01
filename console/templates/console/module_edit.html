@@ -1,5 +1,5 @@
 {% extends 'console/console_layout.html' %}
-{% load static i18n %}
+{% load avatar_tags static i18n %}
 
 {% block title %}{% if module %}{{ module.title }}{% else %}{% trans "New Training Module" %}{% endif %}{% endblock %}
 
@@ -103,5 +103,42 @@
 </form>
 {% if module %}
 <form method="post" action="{% url 'console_module_delete' module.pk %}" id="module-delete-form">{% csrf_token %}</form>
+
+<section class="c-card module-people" id="completed-by">
+    <h2 class="c-card-title"><span class="material-symbols-outlined">workspace_premium</span>{% trans "Completed by" %}
+        <span class="c-card-title-aside">{{ completers|length }}</span></h2>
+    <div class="module-people-grid">
+        <div>
+            {% if completers %}
+            <ul class="c-list module-completers">
+                {% for completion in completers %}
+                <li class="c-list-item">
+                    {% avatar completion.user 'sm' %}
+                    <a href="{% url 'console_volunteer_detail' completion.user.pk %}" class="c-list-item-main">
+                        <strong>{{ completion.user|display_name }}</strong>
+                        <small>{% blocktrans with d=completion.completed_at|date:"M j, Y" %}Completed {{ d }}{% endblocktrans %}</small>
+                    </a>
+                    {% if completion.expired %}<span class="c-badge c-badge-danger">{% trans "Expired" %}</span>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="c-muted">{% trans "No one has completed this module yet." %}</p>
+            {% endif %}
+        </div>
+        <div class="module-invite">
+            <h3 class="c-label">{% trans "Invite a volunteer to take this training" %}</h3>
+            <div class="c-input-icon c-search">
+                <span class="material-symbols-outlined">search</span>
+                <input type="search" name="q" class="c-input" autocomplete="off"
+                       placeholder="{% trans 'Search name, email or kiosk ID...' %}"
+                       hx-get="{% url 'console_module_invite_search' module.pk %}"
+                       hx-trigger="input changed delay:300ms, search" hx-target="#module-invite-results" hx-swap="outerHTML">
+            </div>
+            <ul class="c-list module-invite-results" id="module-invite-results"></ul>
+            <p class="c-help">{% trans "They get a notification and an email with a link to the module." %}</p>
+        </div>
+    </div>
+</section>
 {% endif %}
 {% endblock %}

@@ -26,8 +26,8 @@
     <a href="{% url 'console_volunteers' %}" class="c-stat">
         <span class="c-stat-icon"><span class="material-symbols-outlined">volunteer_activism</span></span>
         {% if new_volunteers %}<span class="c-stat-tag c-badge c-badge-mint">+{{ new_volunteers }} {% trans "this month" %}</span>{% endif %}
-        <div class="c-stat-label">{% trans "Active Volunteers" %}</div>
-        <div class="c-stat-value">{{ active_volunteers|intcomma }}</div>
+        <div class="c-stat-label">{% trans "Volunteers" %}</div>
+        <div class="c-stat-value">{{ volunteer_count|intcomma }}</div>
     </a>
     <a href="{% url 'console_events' %}" class="c-stat">
         <span class="c-stat-icon accent"><span class="material-symbols-outlined">event</span></span>

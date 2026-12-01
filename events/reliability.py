@@ -71,6 +71,7 @@ class Reliability:
     score: int = 100
     kept: int = 0
     no_shows: list = field(default_factory=list)  # EventRoleSlots
+    attended: list = field(default_factory=list)  # past EventRoleSlots they turned up for
     late_cancellations: list = field(default_factory=list)  # SlotCancellations
 
     @property
@@ -97,8 +98,9 @@ def for_user(user, now=None):
                    .values('event_role_slot_id').annotate(first=Min('start_time'))
                    .values_list('event_role_slot_id', 'first'))
     no_shows = [s for s in past if not showed_up(s, arrived.get(s.pk))]
+    attended = [s for s in past if showed_up(s, arrived.get(s.pk))]
     late = list(SlotCancellation.objects.filter(user=user, late=True).select_related('slot__event', 'slot__role'))
-    result = Reliability(kept=len(past) - len(no_shows), no_shows=no_shows, late_cancellations=late)
+    result = Reliability(kept=len(attended), no_shows=no_shows, attended=attended, late_cancellations=late)
     if result.total:
         result.score = round(result.kept / result.total * 100)
     return result

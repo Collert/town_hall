@@ -146,21 +146,6 @@
     font-size: 1rem;
 }
 
-.account-avatar-card h3 {
-    font-family: 'Manrope', sans-serif;
-    font-weight: 700;
-    font-size: 1.1rem;
-    color: var(--color-text-primary);
-    margin: 0;
-}
-
-.account-avatar-card .account-location {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.8rem;
-    color: var(--color-text-tertiary);
-    margin: 0;
-}
-
 /* Security & Login links card */
 .account-security-card {
     background: var(--color-bg-secondary);

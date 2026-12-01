@@ -1,0 +1,17 @@
+{% load i18n avatar_tags %}
+<li class="c-list-item module-invite-row">
+    {% avatar person 'sm' %}
+    <span class="c-list-item-main">
+        <strong>{{ person|display_name }}</strong>
+        <small>{{ person.email|default:person.username }}</small>
+    </span>
+    {% if invited %}
+    <span class="c-badge c-badge-mint"><span class="material-symbols-outlined">check</span>{% trans "Invited" %}</span>
+    {% else %}
+    <button type="button" class="c-btn c-btn-sm c-btn-primary"
+            hx-post="{% url 'console_module_invite' module.pk %}" hx-vals='{"user_id": "{{ person.pk }}"}'
+            hx-target="closest .module-invite-row" hx-swap="outerHTML">
+        <span class="material-symbols-outlined">send</span>{% trans "Invite" %}
+    </button>
+    {% endif %}
+</li>

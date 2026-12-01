@@ -3181,3 +3181,80 @@ class DuplicateEventTests(ConsoleFixture):
         response = self.client.post(reverse('console_event_duplicate', args=[self.past.pk]), {'start_date': 'soon'})
         self.assertRedirects(response, reverse('console_event_edit', args=[self.past.pk]))
         self.assertEqual(Event.objects.count(), 2)
+
+
+class FeedbackFixesTests(ConsoleFixture):
+    """Counts and screens adjusted after QA feedback."""
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def test_dashboard_and_pool_count_the_same_volunteers(self):
+        User.objects.create_user('gone', 'gone@example.com', 'pw', is_active=False)
+        dashboard = self.client.get(reverse('console_dashboard'))
+        pool = self.client.get(reverse('console_volunteers'))
+        non_staff = User.objects.filter(is_staff=False).count()
+        self.assertEqual(dashboard.context['volunteer_count'], non_staff)
+        self.assertEqual(pool.context['total_volunteers'], non_staff)
+
+    def test_active_stat_matches_the_active_filter(self):
+        User.objects.filter(pk=self.mate.pk).update(date_joined=timezone.now() - timedelta(days=400))
+        old = User.objects.create_user('old', 'old@example.com', 'pw')
+        User.objects.filter(pk=old.pk).update(date_joined=timezone.now() - timedelta(days=400))
+        pool = self.client.get(reverse('console_volunteers'))
+        filtered = self.client.get(reverse('console_volunteers') + '?status=active', **HTMX)
+        self.assertEqual(pool.context['active_count'], filtered.context['page'].paginator.count)
+        self.assertNotIn(old, list(filtered.context['page']))
+
+    def test_events_attended_leaves_out_no_shows(self):
+        # Both were signed up for the past event; only vol checked in.
+        vol = self.client.get(reverse('console_volunteer_detail', args=[self.vol.pk]))
+        mate = self.client.get(reverse('console_volunteer_detail', args=[self.mate.pk]))
+        self.assertEqual(vol.context['events_attended'], 1)
+        self.assertEqual(mate.context['events_attended'], 0)
+
+    def test_module_editor_lists_completers(self):
+        response = self.client.get(reverse('console_module_edit', args=[self.module.pk]))
+        self.assertEqual({c.user for c in response.context['completers']}, {self.vol, self.mate})
+        self.assertContains(response, reverse('console_volunteer_detail', args=[self.vol.pk]))
+
+    def test_invite_search_skips_people_who_completed(self):
+        newbie = User.objects.create_user('newbie', 'newbie@example.com', 'pw', first_name='Vanessa')
+        url = reverse('console_module_invite_search', args=[self.module.pk])
+        response = self.client.get(url + '?q=va', **HTMX)
+        self.assertEqual(list(response.context['people']), [newbie])
+
+    def test_expired_completion_can_be_invited_again(self):
+        TrainingModule.objects.filter(pk=self.module.pk).update(expires_after_days=30)
+        TrainingModuleCompletion.objects.filter(user=self.vol).update(completed_at=timezone.now() - timedelta(days=60))
+        response = self.client.get(reverse('console_module_invite_search', args=[self.module.pk]) + '?q=val', **HTMX)
+        self.assertIn(self.vol, list(response.context['people']))
+        editor = self.client.get(reverse('console_module_edit', args=[self.module.pk]))
+        self.assertTrue(next(c for c in editor.context['completers'] if c.user == self.vol).expired)
+
+    def test_invite_sends_a_notification(self):
+        newbie = User.objects.create_user('newbie', 'newbie@example.com', 'pw')
+        response = self.client.post(reverse('console_module_invite', args=[self.module.pk]), {'user_id': newbie.pk}, **HTMX)
+        self.assertContains(response, 'Invited')
+        note = Notification.objects.get(user=newbie)
+        self.assertIn('Safety 101', note.message)
+        self.assertTrue(note.link.endswith(reverse('module_overview', args=[self.module.pk])))
+
+    def test_invite_refuses_people_who_completed_or_cannot_see_it(self):
+        url = reverse('console_module_invite', args=[self.module.pk])
+        self.assertEqual(self.client.post(url, {'user_id': self.vol.pk}).status_code, 404)
+        guide = TrainingModule.objects.create(title='Admin guide', description='x', staff_only=True)
+        newbie = User.objects.create_user('newbie', 'newbie@example.com', 'pw')
+        self.assertEqual(self.client.post(reverse('console_module_invite', args=[guide.pk]), {'user_id': newbie.pk}).status_code, 404)
+        self.assertFalse(Notification.objects.filter(user__in=[self.vol, newbie]).exists())
+
+    def test_profile_and_event_wording(self):
+        self.client.force_login(self.vol)
+        event = self.client.get(reverse('opportunity_detail', args=[self.live.pk]))
+        self.assertNotContains(event, 'Open Volunteer Roles')
+        self.assertContains(event, 'Volunteer Roles')
+        Profile.objects.filter(user=self.vol).update(bio='Hello there', location='Kyiv')
+        profile = self.client.get(reverse('profile_view', args=[self.vol.username]))
+        self.assertContains(profile, 'profile-bio-toggle')
+        edit = self.client.get(reverse('edit_profile'))
+        self.assertNotContains(edit, 'account-location')

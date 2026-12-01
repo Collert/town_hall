@@ -33,8 +33,8 @@
         <span class="material-symbols-outlined pool-stat-art">groups</span>
     </div>
     <div class="c-stat c-card-tonal">
-        <div class="c-stat-label">{% trans "Active This Month" %}</div>
-        <div class="c-stat-value">{{ active_month|intcomma }}</div>
+        <div class="c-stat-label">{% trans "Active" %}</div>
+        <div class="c-stat-value">{{ active_count|intcomma }}</div>
         <div class="c-progress thin pool-mini-progress"><span style="width: {{ active_percent }}%"></span></div>
     </div>
     <div class="c-stat c-card-tonal">

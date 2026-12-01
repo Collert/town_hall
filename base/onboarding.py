@@ -216,6 +216,10 @@ Open **Training Modules > New Module**:
 Save the overview first; then use the **Module Structure** panel to **Add Lesson** and **Add Quiz**.
 The arrows next to each item change the order.
 
+At the bottom, **Completed by** lists everyone who has finished the module (expired completions are
+marked). Search for someone under **Invite a volunteer to take this training** and press **Invite** to
+send them a notification and an email linking to the module.
+
 ## Lessons
 
 A lesson has a title and **content** written in Markdown: `## Headings`, `**bold**`, lists, links and tables.
