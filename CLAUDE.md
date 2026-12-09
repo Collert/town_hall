@@ -73,6 +73,21 @@ These match `.github/copilot-instructions.md` and `DESIGN.md`. Read `DESIGN.md` 
 - **Design rules** ("Empowered Architect"): no 1px solid borders for sectioning, so use background tone shifts instead. Use "ghost borders" (15% opacity) only when a border is necessary. Never use black shadows. Radii are 1rem or larger. Headlines use Manrope and body text uses Inter. Icons are Google Material Symbols, and models store icon names in `icon` CharFields.
 - **Singletons** (`SiteSettings`, `HeroSection`) force `pk=1` in `save()`. Read settings with `SiteSettings.get_settings()`, which is cached in locmem and cleared on save.
 
+## Commits and releases
+
+Releases are made by Release Please (`.github/workflows/release-please.yml`) from commit messages, so every commit on
+`main` must start with a [Conventional Commits](https://www.conventionalcommits.org/) type, scoped to the app or area:
+
+- `feat(events): let volunteers swap shifts` - something new a user can see or use (minor: 1.1.1 → 1.2.0)
+- `fix(kiosk): check-out no longer double-counts` - a bug fix (patch: 1.1.1 → 1.1.2)
+- `feat(api)!: …` plus a `BREAKING CHANGE: <what the person upgrading has to do>` line in the body - an upgrade that
+  needs manual work: a migration that isn't automatic, a renamed or removed env setting, a removed feature, a changed
+  `/api/v1/` or `/mcp` contract (major: 1.x → 2.0.0)
+- `chore:`, `docs:`, `refactor:`, `style:`, `test:`, `ci:`, `build:`, `perf:` - no release on their own
+
+The description after the colon is what goes into the CHANGELOG, so write it for the people running Town Hall. Never
+edit `version.txt`, `CHANGELOG.md` or `.release-please-manifest.json` by hand.
+
 ## Design mockups
 
 `stitch_town_halll/` (untracked) holds about 65 Google Stitch screen mockups, each a folder with `code.html` + `screen.png`. Many of them are for screens that haven't been built yet: admin dashboard, role/module editors, kiosk, endorsements, impact reports. Use them as **visual references only**. They're written in Tailwind, so never copy their markup and classes as-is. Rebuild each screen with semantic class names and translate the styles into the matching `<template-name>.css` file, replacing their hardcoded colors with the project's CSS variables.
