@@ -98,10 +98,45 @@
                     <button type="submit" form="email-service-form" class="c-btn c-btn-surface c-btn-sm"><span class="material-symbols-outlined">check</span>{% trans "Use this" %}</button>
                 </fieldset>
                 {% endif %}
-                <p class="c-help post-office-hint">{% if listmonk_configured %}{% trans "“New event published” announcements are newsletters: they still go out as listmonk campaigns." %}{% else %}{% trans "“New event published” announcements are newsletters, which Post Office doesn't send for Town Hall yet; connect listmonk below to send them." %}{% endif %}</p>
+                {% if email_service == 'post_office' %}
+                <div class="post-office-announcements" id="post-office-announcements">
+                    <h3 class="backend-subhead">{% trans "Event announcements go to" %}</h3>
+                    <p class="c-help">{% trans "“New event published” is a newsletter: Post Office sends it to the lists ticked here, and the newsletter form in the site's footer signs visitors up to them. People unsubscribe from Post Office's preferences page." %}</p>
+                    {% if post_office_lists_error %}
+                    <p class="c-help post-office-error">{% blocktrans with error=post_office_lists_error %}Post Office's lists couldn't be loaded: {{ error }}{% endblocktrans %}</p>
+                    {% else %}
+                    {% if post_office_lists %}
+                    <ul class="post-office-lists">
+                        {% for lst in post_office_lists %}
+                        <li>
+                            <label class="post-office-choice">
+                                <input type="checkbox" name="lists" value="{{ lst.slug }}" form="post-office-announcements-form" {% if lst.checked %}checked{% endif %}>
+                                <span><strong>{{ lst.name }}</strong><small>{% if lst.staff %}{% trans "Made by staff in Post Office" %}{% else %}{% trans "Town Hall's own list" %}{% endif %}{% if lst.members is not None %} · {% blocktrans count members=lst.members %}{{ members }} person{% plural %}{{ members }} people{% endblocktrans %}{% endif %}</small></span>
+                            </label>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="c-help">{% trans "Post Office has no newsletter lists Town Hall can use yet. Create one below." %}</p>
+                    {% endif %}
+                    {% for slug in post_office_missing %}<p class="c-help post-office-error">{% blocktrans %}The list “{{ slug }}” is gone from Post Office.{% endblocktrans %}</p>{% endfor %}
+                    <div class="post-office-connect-row">
+                        <input type="text" name="new_list" form="post-office-announcements-form" class="c-input" maxlength="120"
+                               aria-label="{% trans 'New list name' %}" placeholder="{% trans 'Create a list, e.g. Volunteer news' %}">
+                        <button type="submit" form="post-office-announcements-form" class="c-btn c-btn-surface c-btn-sm"><span class="material-symbols-outlined">check</span>{% trans "Save lists" %}</button>
+                    </div>
+                    {% if not post_office_chosen %}<p class="c-help post-office-hint">{% trans "No list is ticked, so event announcements aren't sent through Post Office and the footer newsletter form is hidden." %}</p>{% endif %}
+                    {% endif %}
+                </div>
+                {% else %}
+                <p class="c-help post-office-hint">{% trans "While listmonk sends emails, “New event published” announcements go out as listmonk campaigns." %}</p>
+                {% endif %}
+                {% if post_office_task %}<p class="c-help post-office-hint">{{ post_office_task }}…</p>{% endif %}
+                {% if post_office_task_error %}<p class="c-help post-office-error">{% blocktrans with error=post_office_task_error %}Post Office's last background job failed: {{ error }}{% endblocktrans %}</p>{% endif %}
                 <div class="backend-status-actions">
                     <a href="{{ post_office.post_office_url }}" class="c-btn c-btn-surface c-btn-sm" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>{% trans "Open Post Office" %}</a>
                     <button type="submit" form="post-office-templates-form" class="c-btn c-btn-ghost c-btn-sm"><span class="material-symbols-outlined">sync</span>{% trans "Update templates in Post Office" %}</button>
+                    <button type="submit" form="post-office-sync-form" class="c-btn c-btn-ghost c-btn-sm"><span class="material-symbols-outlined">group</span>{% trans "Sync people now" %}</button>
                     {% if email_service == 'post_office' %}
                     <button type="button" class="c-btn c-btn-ghost c-btn-sm" hx-post="{% url 'console_settings_test_email' %}" hx-swap="none" hx-indicator="this"><span class="material-symbols-outlined">send</span>{% trans "Send test email" %}</button>
                     {% endif %}
@@ -284,6 +319,8 @@
 <form id="belltower-disconnect-form" method="post" action="{% url 'console_belltower_disconnect' %}">{% csrf_token %}</form>
 {% if post_office %}<form id="post-office-disconnect-form" method="post" action="{% url 'console_post_office_disconnect' %}">{% csrf_token %}</form>
 <form id="post-office-templates-form" method="post" action="{% url 'console_post_office_templates' %}">{% csrf_token %}</form>
+<form id="post-office-sync-form" method="post" action="{% url 'console_post_office_sync' %}">{% csrf_token %}</form>
+<form id="post-office-announcements-form" method="post" action="{% url 'console_post_office_announcements' %}">{% csrf_token %}</form>
 <form id="email-service-form" method="post" action="{% url 'console_email_service' %}">{% csrf_token %}</form>
 {% else %}<form id="post-office-connect-form" method="post" action="{% url 'console_post_office_connect' %}">{% csrf_token %}</form>{% endif %}
 <form id="belltower-link-users-form" method="post" action="{% url 'console_belltower_link_users' %}">{% csrf_token %}</form>

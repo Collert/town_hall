@@ -13,16 +13,28 @@ Connecting can also start here (§0d): Console > Organization > Backend sends th
 Post Office's ``/settings/buildings/connect/`` with our address (``connect_url``).
 
 Sending (§1, §2): ``send()`` posts one message to ``<api_url>messages`` with the template
-``town_hall.<trigger>``. The templates are the email seeds rendered for Post Office
-(``email_templates.render_post_office``), registered with ``PUT <api_url>templates`` before
-sending whenever their hash (kept in the cache) changes, on "Update templates in Post Office",
-and again when Post Office answers ``unknown_template``. Campaign triggers ("New event
-published") stay on listmonk: Post Office's API sends app messages only.
+``town_hall.<trigger>`` and ``"list": USERS_LIST``. The templates are the email seeds rendered for
+Post Office (``email_templates.render_post_office``; staff-written messages as plain text blocks,
+``render_post_office_plain``), registered with ``PUT <api_url>templates`` before sending whenever
+their hash (kept in the cache) changes, on "Update templates in Post Office", and again when Post
+Office answers ``unknown_template``. Password resets and Django's own mail ("system") are
+``essential``: they're sent even to people who turned Town Hall's emails off.
+
+People (§3): everyone with an active account and an email is on the app list ``USERS_LIST``
+(``user_<pk>``, email, first name, language), kept in step from signals in base/models.py and
+synced in full right after connecting (``after_connect``) and from the Backend card.
+
+Newsletters (§2b, §5): "New event published" is a campaign (``announce_event``) to the campaign
+lists picked on the Backend card (``SiteSettings.post_office_announcement_lists``), each language
+written out in Town Hall; the footer newsletter form signs visitors up to the same lists
+(``subscribe``), and the account page links to the person's preferences page (``preferences_link``).
 """
 import hashlib
 import json
 import logging
+import re
 import secrets
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -39,6 +51,7 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 from django.utils.translation import gettext as _, gettext_lazy as _l
 from django.views.decorators.csrf import csrf_exempt
 
@@ -52,6 +65,12 @@ CODE_TTL = timedelta(minutes=10)
 TIMEOUT = 15
 TEMPLATE_PREFIX = 'town_hall.'
 TEMPLATES_HASH_KEY = 'post_office_templates_hash'
+USERS_LIST = 'town-hall-users'
+LIST_READY_KEY = 'post_office_users_list'
+SYNC_ERROR_KEY = 'post_office_sync_error'
+SYNC_TASK_KEY = 'post_office_sync_task'
+# Sent even to people who turned Town Hall's emails off: they need them to use their account.
+ESSENTIAL = ('password_reset', 'system')
 
 
 class PostOfficeError(Exception):
@@ -96,7 +115,7 @@ def is_connected():
 def disconnect():
     """Forget the connection. Returns whether there was one."""
     deleted, _rows = PostOfficeConnection.objects.all().delete()
-    cache.delete(TEMPLATES_HASH_KEY)
+    cache.delete_many([TEMPLATES_HASH_KEY, LIST_READY_KEY, SYNC_ERROR_KEY])
     return bool(deleted)
 
 
@@ -249,6 +268,8 @@ def token(request):
             name=(fields['name'] or '').strip()[:200], post_office_url=post_office, api_url=api_url,
             api_key_encrypted=crypto.encrypt(fields['api_key'].strip()), connected_by=code.approved_by,
         )
+        cache.delete_many([TEMPLATES_HASH_KEY, LIST_READY_KEY, SYNC_ERROR_KEY])
+        run_in_background(_l('Setting up Post Office'), after_connect)
     logger.info('Connected to Post Office at %s', post_office)
     return JsonResponse({'name': _org_name(), 'kind': KIND})
 
@@ -316,14 +337,25 @@ FIELD_LABELS = {
     'certificate': (_l('certificate'), 'FoodSafe Level 1'),
     'notes': (_l("reviewer's notes"), 'The scan is blurry; please upload a clearer copy.'),
     'body': (_l('message'), 'This is a test email from Town Hall.'),
+    'description': (_l('event description'), 'Help us sort and pack donations for families in our neighbourhood.'),
 }
 # HTML copies of staff-written text: Post Office's templates print the plain text instead.
 HTML_FIELDS = ('message_html', 'html')
 
 
+def _variables(site, fields):
+    with translation.override(settings.LANGUAGE_CODE):
+        variables = {}
+        for field in fields:
+            label, sample = FIELD_LABELS[field]
+            variables[field] = {'label': str(label), 'sample': site.company_name if field == 'org' else sample}
+    return variables
+
+
 def definitions():
-    """Every app message template for PUT /templates: one per email trigger that isn't a
-    campaign, with email content in every enabled language."""
+    """Every template for PUT /templates, with email content in every enabled language: an app
+    message per email trigger, plus "New event published" as a campaign template (``kind``
+    campaign), the starting look staff see in Post Office."""
     from . import email_templates, triggers
 
     site = SiteSettings.get_settings()
@@ -331,19 +363,24 @@ def definitions():
     languages = email_templates.languages()
     result = []
     for trigger in triggers.TRIGGERS:
-        if trigger.campaign:
-            continue
-        fields = [f for f in dict.fromkeys(triggers.COMMON_FIELDS + tuple(trigger.fields)) if f not in HTML_FIELDS]
         with translation.override(settings.LANGUAGE_CODE):
-            variables = {}
-            for field in fields:
-                label, sample = FIELD_LABELS[field]
-                variables[field] = {'label': str(label), 'sample': site.company_name if field == 'org' else sample}
             name, fires = str(trigger.label), str(trigger.description)
-        result.append({
-            'key': TEMPLATE_PREFIX + trigger.key, 'name': name, 'fires': fires, 'variables': variables,
-            'content': {lang: {'email': email_templates.render_post_office(trigger, lang, brand)} for lang in languages},
-        })
+        definition = {'key': TEMPLATE_PREFIX + trigger.key, 'name': name, 'fires': fires}
+        if trigger.campaign:
+            definition['kind'] = 'campaign'
+            definition['variables'] = _variables(site, ('org',) + email_templates.EVENT_FIELDS)
+            render = lambda lang: email_templates.render_event_post_office(lang, brand)  # noqa: E731
+        else:
+            fields = [f for f in dict.fromkeys(triggers.COMMON_FIELDS + tuple(trigger.fields)) if f not in HTML_FIELDS]
+            definition['variables'] = _variables(site, fields)
+            if trigger.key in email_templates.PLAIN_TRIGGERS:
+                render = lambda lang, t=trigger: email_templates.render_post_office_plain(t, lang)  # noqa: E731
+            else:
+                render = lambda lang, t=trigger: email_templates.render_post_office(t, lang, brand)  # noqa: E731
+            if trigger.key in ESSENTIAL:
+                definition['essential'] = True
+        definition['content'] = {lang: {'email': render(lang)} for lang in languages}
+        result.append(definition)
     return result
 
 
@@ -387,15 +424,267 @@ def recipient(email, user=None, language=None):
 
 
 def send(trigger, to, data):
-    """Send one app message through Post Office. Returns its answer ({id, channels})."""
+    """Send one app message through Post Office to the users list. Returns its answer ({id, channels})."""
     creds = _require()
     ensure_templates(creds)
-    payload = {'template': TEMPLATE_PREFIX + trigger, 'to': to, 'data': data, 'idempotency_key': uuid.uuid4().hex}
+    ensure_users_list(creds)
+    data = {k: v for k, v in data.items() if k not in HTML_FIELDS}  # Post Office prints the plain text
+    payload = {'template': TEMPLATE_PREFIX + trigger, 'to': to, 'data': data, 'list': USERS_LIST,
+               'idempotency_key': uuid.uuid4().hex}
     url = _endpoint(creds, 'messages')
     try:
         return _http('POST', url, creds['api_key'], payload)
     except PostOfficeError as exc:
-        if exc.code != 'unknown_template' or exc.status not in (404, 422):
+        if exc.code == 'unknown_template' and exc.status in (404, 422):
+            register_templates(creds)  # deleted in Post Office, or the cache was wrong
+        elif exc.code == 'unknown_list':
+            ensure_users_list(creds, force=True)
+        else:
             raise
-    register_templates(creds)  # deleted in Post Office, or the cache was wrong: register, then try once more
-    return _http('POST', url, creds['api_key'], payload)
+    return _http('POST', url, creds['api_key'], payload)  # once more, with the same key
+
+
+# ---------------------------------------------------------------------------
+# The users list (§3): everyone with an account
+# ---------------------------------------------------------------------------
+
+def ensure_users_list(creds=None, force=False):
+    """Create (or rename) the app list everyone with an account is on. Safe to repeat; done
+    once per connection unless ``force``."""
+    from . import email_templates
+
+    creds = creds or _require()
+    if not force and cache.get(LIST_READY_KEY) == creds['api_url']:
+        return
+    org = _org_name()
+    name = {}
+    for lang in email_templates.languages():
+        with translation.override(lang):
+            name[lang] = _('%(org)s users') % {'org': org}
+    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}'), creds['api_key'], {'name': name, 'kind': 'app'})
+    cache.set(LIST_READY_KEY, creds['api_url'], timeout=None)
+
+
+def external_id(user_or_pk):
+    return f'user_{getattr(user_or_pk, "pk", user_or_pk)}'
+
+
+def member(user):
+    """What Post Office keeps about a person on the users list."""
+    body = {'email': user.email}
+    if user.first_name:
+        body['first_name'] = user.first_name
+    profile = getattr(user, 'profile', None)
+    if profile is not None and profile.language:
+        body['language'] = profile.language
+    return body
+
+
+def remove_member(user_pk, creds=None):
+    creds = creds or _require()
+    try:
+        _http('DELETE', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user_pk)}'), creds['api_key'])
+    except PostOfficeError as exc:
+        if exc.status != 404:  # never on the list, or Post Office doesn't know them
+            raise
+
+
+def sync_user(user, creds=None):
+    """Put ``user`` on the users list, or take them off when they have no email or the account
+    is deactivated."""
+    creds = creds or _require()
+    if not user.email or not user.is_active:
+        remove_member(user.pk, creds)
+        return
+    ensure_users_list(creds)
+    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], member(user))
+
+
+def sync_all(creds=None):
+    """Sync every active user with an email. Returns (synced, failed, first error)."""
+    from django.contrib.auth.models import User
+
+    creds = creds or _require()
+    ensure_users_list(creds, force=True)
+    synced, failed, first_error = 0, 0, None
+    for user in User.objects.filter(is_active=True).exclude(email='').select_related('profile'):
+        try:
+            sync_user(user, creds)
+            synced += 1
+        except PostOfficeError as exc:
+            failed += 1
+            first_error = first_error or exc
+            if exc.status in (None, 401, 403):  # unreachable or refused: the rest will fail too
+                break
+    if first_error:
+        raise PostOfficeError(f'{synced} synced, {failed} failed: {first_error}', first_error.status, first_error.code)
+    return f'{synced} people synced'
+
+
+def after_connect():
+    """Everything Post Office needs right after connecting: the users list, the templates and
+    every person with an account."""
+    creds = _require()
+    register_templates(creds)
+    return sync_all(creds)
+
+
+def run_in_background(label, job, *args):
+    """Run ``job`` after the current transaction commits, in a thread, so Post Office being slow
+    or down never holds up a request. While it runs ``current_task()`` names it; a failure is
+    logged and kept for ``last_error()`` (shown on the Backend card)."""
+    def run():
+        from django.db import connection as db_connection
+
+        cache.set(SYNC_TASK_KEY, str(label), 15 * 60)
+        try:
+            result = job(*args)
+            cache.delete(SYNC_ERROR_KEY)
+            logger.info('Post Office: %s: %s', label, result)
+        except PostOfficeError as exc:
+            logger.warning('Post Office: %s failed: %s', label, exc)
+            cache.set(SYNC_ERROR_KEY, str(exc), 60 * 60)
+        except Exception:  # never let a background job die silently
+            logger.exception('Post Office: %s failed', label)
+        finally:
+            cache.delete(SYNC_TASK_KEY)
+            db_connection.close()
+
+    transaction.on_commit(lambda: threading.Thread(target=run, daemon=True).start())
+
+
+def current_task():
+    return cache.get(SYNC_TASK_KEY)
+
+
+def last_error():
+    return cache.get(SYNC_ERROR_KEY)
+
+
+def queue_sync(user):
+    """Sync ``user`` in the background after commit, while Post Office is connected."""
+    if is_connected():
+        run_in_background(_l('Updating a person'), _sync_by_pk, user.pk)
+
+
+def queue_remove(user_pk):
+    """Take a deleted account off the users list in the background."""
+    if is_connected():
+        run_in_background(_l('Removing a person'), remove_member, user_pk)
+
+
+def _sync_by_pk(user_pk):
+    from django.contrib.auth.models import User
+
+    user = User.objects.select_related('profile').filter(pk=user_pk).first()
+    if user is None:
+        remove_member(user_pk)
+    else:
+        sync_user(user)
+
+
+# ---------------------------------------------------------------------------
+# Campaign lists, newsletters and preferences (§2b, §3, §5)
+# ---------------------------------------------------------------------------
+
+def campaign_lists(creds=None):
+    """The campaign lists Town Hall may send to: its own and the ones staff made in Post
+    Office, as Post Office answers them ({slug, name, owner, members, ...})."""
+    creds = creds or _require()
+    answer = _http('GET', _endpoint(creds, 'lists'), creds['api_key'])
+    return [lst for lst in answer.get('lists') or [] if lst.get('kind') == 'campaign']
+
+
+def list_label(lst):
+    """A list's name in the current language (names come keyed by language, or as text)."""
+    name = lst.get('name')
+    if isinstance(name, dict):
+        lang = translation.get_language() or settings.LANGUAGE_CODE
+        return name.get(lang) or name.get(lang.split('-')[0]) or name.get(settings.LANGUAGE_CODE) \
+            or next(iter(name.values()), '') or lst.get('slug', '')
+    return name or lst.get('slug', '')
+
+
+def create_campaign_list(name, creds=None):
+    """Create a Town Hall campaign list called ``name``. Returns its slug."""
+    creds = creds or _require()
+    name = (name or '').strip()[:120]
+    slug = slugify(name)[:80].strip('-')
+    if not slug:
+        raise ValueError(_('Give the list a name with letters or digits.'))
+    _http('PUT', _endpoint(creds, f'lists/{slug}'), creds['api_key'], {'name': name, 'kind': 'campaign'})
+    return slug
+
+
+def announcement_lists():
+    """The campaign lists "New event published" goes to through Post Office; empty while Post
+    Office isn't connected."""
+    if not is_connected():
+        return []
+    return list(SiteSettings.get_settings().post_office_announcement_lists or [])
+
+
+def announce_event(event, link, lists):
+    """Start the "New event published" campaign for ``event`` to ``lists``, written out in every
+    enabled language (an event's text is translated per language, and a campaign has one data
+    dict for everyone). Returns Post Office's answer ({id, state, url, problems})."""
+    from django.utils import formats
+
+    from . import email_templates, triggers
+
+    creds = _require()
+    ensure_templates(creds)
+    site = SiteSettings.get_settings()
+    brand = email_templates.brand_values(site)
+    content, data = {}, None
+    for lang in email_templates.languages():
+        with translation.override(lang):
+            values = {
+                'event': event.title, 'description': event.description or '', 'link': link,
+                'date': formats.date_format(timezone.localtime(event.start_date), 'DATETIME_FORMAT'),
+                'location': event.full_location,
+            }
+        content[lang] = {'email': email_templates.render_event_post_office(lang, brand, values)}
+        data = data or {'org': site.company_name, **values}  # the default language's, for the template
+    with translation.override(settings.LANGUAGE_CODE):
+        name = str(triggers.BY_KEY['event_published'].subject) % {'event': event.title}
+    payload = {'template': TEMPLATE_PREFIX + 'event_published', 'name': name[:200], 'lists': list(lists),
+               'content': content, 'data': data, 'send': 'now', 'idempotency_key': f'event-{event.pk}-announced'}
+    url = _endpoint(creds, 'campaigns')
+    for _attempt in range(len(content) + 1):
+        try:
+            return _http('POST', url, creds['api_key'], payload)
+        except PostOfficeError as exc:
+            # A language Post Office doesn't have: leave it out (its readers get the default language).
+            bad = re.match(r'.*content\.([\w-]+)', str(exc)) if exc.code == 'invalid' else None
+            if not bad or bad[1] not in content or bad[1] == settings.LANGUAGE_CODE:
+                raise
+            content.pop(bad[1])
+    raise PostOfficeError('Post Office refused every language of the announcement.')
+
+
+def subscribe(email, lists, wording, language=''):
+    """Sign a visitor up from the footer newsletter form. ``wording`` is exactly what the form
+    showed them; Post Office sends its own confirmation where a list needs one."""
+    creds = _require()
+    payload = {'email': email, 'lists': list(lists), 'consent': True, 'wording': str(wording)}
+    if language:
+        payload['language'] = language
+    return _http('POST', _endpoint(creds, 'subscribe'), creds['api_key'], payload)
+
+
+def preferences_link(user):
+    """The address of ``user``'s preferences page in Post Office, where they manage every list."""
+    creds = _require()
+    url = _endpoint(creds, f'people/{external_id(user)}/preferences-link')
+    try:
+        answer = _http('GET', url, creds['api_key'])
+    except PostOfficeError as exc:
+        if exc.status != 404:
+            raise
+        sync_user(user, creds)  # not synced yet: add them, then ask again
+        answer = _http('GET', url, creds['api_key'])
+    link = answer.get('url') or ''
+    if not _web_host(link):
+        raise PostOfficeError('Post Office answered no preferences address.')
+    return link

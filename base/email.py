@@ -2,7 +2,8 @@
 
 ``service()`` says which: the one chosen in Organization > Backend if it's connected, else
 whichever is connected (Post Office first), else none (emails are printed in the console).
-Campaigns ("New event published") always go through listmonk.
+Campaigns ("New event published") go through the same service: a Post Office campaign to the
+lists picked on the Backend card, or a listmonk campaign.
 
 Views call ``notify(trigger, user, data)`` for an app event (base/triggers.py). The
 wording lives in the listmonk template for that trigger and the recipient's language,
@@ -47,6 +48,17 @@ def service():
     if listmonk.is_configured():
         return LISTMONK
     return None
+
+
+def newsletter_lists():
+    """Where the footer newsletter form signs people up: Post Office's announcement lists while
+    it sends, else the listmonk lists picked for "New event published". Empty hides the form."""
+    sender = service()
+    if sender == POST_OFFICE:
+        return post_office.announcement_lists()
+    if sender == LISTMONK:
+        return listmonk.newsletter_lists()
+    return []
 
 
 def deliver(trigger, emails, data, lang=None, user=None):
@@ -121,15 +133,28 @@ def send_welcome_email(request, user):
 
 
 def announce_event(event, link, lang):
-    """'New event published': a visual campaign to "Town Hall users" (plus any lists staff
-    added), built from the trigger's visual template in ``lang``.
+    """'New event published', when the trigger is on.
 
-    Returns 'sent', 'draft', or None when the trigger is off or listmonk isn't set up.
-    Raises ListmonkError so staff see what went wrong.
+    Through Post Office: a campaign to the announcement lists picked on the Backend card, in
+    every language (base/post_office.py). Returns 'post_office_sent', or 'post_office_draft' when
+    Post Office kept it as a draft (no newsletter sender yet...), or None with no lists.
+
+    Through listmonk: a visual campaign to "Town Hall users" (plus any lists staff added),
+    built from the trigger's visual template in ``lang``. Returns 'sent' or 'draft'.
+
+    None when the trigger is off or no service sends. Raises ListmonkError / PostOfficeError
+    so staff see what went wrong.
     """
     enabled, auto_send, extra_lists = triggers.setting('event_published')
-    if not enabled or not listmonk.is_configured():
+    sender = service()
+    if not enabled or sender is None:
         return None
+    if sender == POST_OFFICE:
+        lists = post_office.announcement_lists()
+        if not lists:
+            return None
+        answer = post_office.announce_event(event, link, lists)
+        return 'post_office_draft' if answer.get('state') == 'draft' else 'post_office_sent'
     site = SiteSettings.get_settings()
     if not site.listmonk_list_id:
         raise listmonk.ListmonkError('The "Town Hall users" list is missing. Save Organization > Backend to create it.')

@@ -70,6 +70,13 @@
                     {% trans "Change Password" %}
                     <span class="material-symbols-outlined security-link-arrow">chevron_right</span>
                 </button>
+                {% if email_preferences %}
+                <a href="{% url 'email_preferences' %}" class="security-link" target="_blank" rel="noopener">
+                    <span class="material-symbols-outlined">mail</span>
+                    {% trans "Email preferences" %}
+                    <span class="material-symbols-outlined security-link-arrow">open_in_new</span>
+                </a>
+                {% endif %}
                 <button type="button" class="security-link danger" id="open-deactivate">
                     <span class="material-symbols-outlined">delete</span>
                     {% trans "Deactivate Account" %}

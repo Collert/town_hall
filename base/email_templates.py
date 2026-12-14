@@ -264,6 +264,67 @@ def render_post_office(trigger, lang, brand):
     return {'subject': subject, 'html': _inline_classes(body, po_styles(brand)).strip()}
 
 
+def render_post_office_plain(trigger, lang):
+    """{'subject', 'blocks'} for a message whose text staff write (``PLAIN_TRIGGERS``): Post
+    Office's text block keeps the plain text's paragraphs and line breaks and links its web
+    addresses, which the HTML seeds can't do without filters. Placeholders are {field}."""
+    fields = _GoExpressions(lambda key: '{%s}' % key)
+    with translation.override(lang):
+        subject = str(trigger.subject) % fields
+        if trigger.key == 'event_message':
+            blocks = [
+                {'type': 'heading', 'text': '{event}'},
+                {'type': 'text', 'text': _('Hi %(name)s, the organizers sent an update:') % fields},
+                {'type': 'text', 'text': '{message}'},
+                {'type': 'button', 'text': _('View event'), 'href': '{link}'},
+            ]
+        elif trigger.key == 'volunteer_message':
+            # The link is optional: a text block holding it shows nothing when it's empty.
+            blocks = [
+                {'type': 'heading', 'text': _('A message for you')},
+                {'type': 'text', 'text': _('Hi %(name)s, the team at %(org)s sent you a message:') % fields},
+                {'type': 'text', 'text': '{message}'},
+                {'type': 'text', 'text': '{link}'},
+            ]
+        else:  # system: Django's send_mail (test emails, password resets, invitations)
+            blocks = [{'type': 'text', 'text': '{body}'}]
+    return {'subject': subject, 'blocks': blocks}
+
+
+PLAIN_TRIGGERS = ('event_message', 'volunteer_message', 'system')
+# The data "New event published" carries, besides org.
+EVENT_FIELDS = ('event', 'date', 'location', 'description', 'link')
+
+
+def _po_literal(value):
+    """User-written text placed in Post Office HTML: escaped, and with braces as entities so
+    Post Office never reads it as template code."""
+    return mark_safe(html.escape(str(value or '')).replace('{', '&#123;').replace('}', '&#125;'))
+
+
+def render_event_post_office(lang, brand, values=None):
+    """{'subject', 'html'} of "New event published" for Post Office in ``lang``.
+
+    Without ``values``: the campaign template registered as the starting look, with
+    {{ event }}-style placeholders. With ``values`` (EVENT_FIELDS -> text in ``lang``): one
+    event's campaign content, everything filled in."""
+    trigger = triggers.BY_KEY['event_published']
+    with translation.override(lang):
+        if values is None:
+            context = {key: mark_safe('{{ %s }}' % key) for key in EVENT_FIELDS}
+            context['description'] = mark_safe('<span style="white-space:pre-line">{{ description }}</span>')
+            subject = str(trigger.subject) % {'event': '{event}'}
+        else:
+            context = {key: _po_literal(values.get(key)) for key in EVENT_FIELDS}
+            description = values.get('description') or ''
+            context['description'] = (mark_safe(str(_po_literal(description.replace('\r\n', '\n'))).replace('\n', '<br>'))
+                                      if description.strip() else '')
+            title = str(values.get('event') or '').replace('{', '(').replace('}', ')')
+            subject = str(trigger.subject) % {'event': title}
+        body = render_to_string('base/post_office/event_published.html', context)
+    return {'subject': subject, 'html': _inline_classes(body, po_styles(brand)).strip()}
+
+
 # ---------------------------------------------------------------------------
 # Visual campaign template ("New event published")
 # ---------------------------------------------------------------------------

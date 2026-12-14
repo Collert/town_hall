@@ -12,7 +12,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from base import listmonk, push
+from base import listmonk, post_office, push
 from base.email import announce_event, notify, text_to_html
 from base.models import Notification
 from base.utils import short_datetime
@@ -212,7 +212,14 @@ def _announce_event(request, event):
     except listmonk.ListmonkError as exc:
         messages.error(request, _('The listmonk announcement failed: %(error)s') % {'error': exc})
         return
-    if result == 'sent':
+    except post_office.PostOfficeError as exc:
+        messages.error(request, _('The Post Office announcement failed: %(error)s') % {'error': exc})
+        return
+    if result == 'post_office_sent':
+        messages.success(request, _('Announcement sent through Post Office.'))
+    elif result == 'post_office_draft':
+        messages.info(request, _('The announcement is waiting as a draft in Post Office: finish it there.'))
+    elif result == 'sent':
         messages.success(request, _('Announcement emailed to "Town Hall users".'))
     elif result == 'draft':
         messages.info(request, _('An announcement campaign is waiting as a draft in listmonk.'))

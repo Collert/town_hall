@@ -29,7 +29,7 @@
     {% if email_service == 'post_office' %}
     <div class="comm-notice">
         <span class="material-symbols-outlined">local_post_office</span>
-        <p>{% blocktrans with name=post_office.name|default:"Post Office" %}Emails go through Post Office ({{ name }}): edit their wording under Templates there. The switches below still decide which events send one; the listmonk templates aren't used while Post Office sends, except for “New event published” campaigns.{% endblocktrans %}</p>
+        <p>{% blocktrans with name=post_office.name|default:"Post Office" %}Emails go through Post Office ({{ name }}): edit their wording under Templates there. The switches below still decide which events send one; the listmonk templates aren't used while Post Office sends. “New event published” goes to the lists picked in Organization &gt; Backend.{% endblocktrans %}</p>
         <a href="{{ post_office.post_office_url }}" class="c-btn c-btn-dark c-btn-sm" target="_blank" rel="noopener">{% trans "Open Post Office" %}</a>
     </div>
     {% endif %}

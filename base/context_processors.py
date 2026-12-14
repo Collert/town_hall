@@ -2,7 +2,7 @@ from .models import Level, SiteSettings
 
 
 def _newsletter_enabled():
-    from .listmonk import newsletter_lists
+    from .email import newsletter_lists
 
     return bool(newsletter_lists())
 

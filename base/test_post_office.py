@@ -247,17 +247,39 @@ def connect_listmonk(**extra):
 
 class FakePostOffice:
     """Stands in for base.post_office._http. ``fail`` holds PostOfficeErrors to raise, in order,
-    for POST /messages."""
+    for POST /messages; ``errors`` maps (method, url suffix) to errors to raise, in order.
+    ``lists`` is what GET /lists answers."""
 
     def __init__(self):
-        self.calls, self.fail = [], []
+        self.calls, self.fail, self.errors = [], [], {}
+        self.lists = []
+        self.campaign_state = 'scheduled'
 
     def __call__(self, method, url, key, payload=None):
         self.calls.append((method, url, key, payload))
+        for (m, suffix), errors in self.errors.items():
+            if m == method and url.endswith(suffix) and errors:
+                raise errors.pop(0)
         if method == 'POST' and url.endswith('/messages') and self.fail:
             raise self.fail.pop(0)
-        if method == 'PUT':
+        if method == 'PUT' and url.endswith('/templates'):
             return {'created': len(payload['templates']), 'updated': 0, 'kept': 0}
+        if method == 'PUT' and '/members/' in url:
+            return {'person': 'p_1', 'list': url.split('/lists/')[1].split('/')[0], 'external_id': url.rsplit('/', 1)[1],
+                    'channels': {'email': 'on'}}
+        if method == 'PUT' and '/lists/' in url:
+            return {'slug': url.rsplit('/', 1)[1], 'kind': payload.get('kind'), 'name': payload.get('name'), 'owner': 'you'}
+        if method == 'DELETE':
+            return {}
+        if method == 'GET' and url.endswith('/lists'):
+            return {'lists': self.lists}
+        if method == 'GET' and url.endswith('/preferences-link'):
+            return {'person': 'p_1', 'url': 'https://post.example.org/p/abc123/'}
+        if method == 'POST' and url.endswith('/campaigns'):
+            return {'id': 'cmp_9', 'state': self.campaign_state, 'url': 'https://post.example.org/campaigns/cmp_9/',
+                    'problems': []}
+        if method == 'POST' and url.endswith('/subscribe'):
+            return {'ok': True}
         return {'id': 'msg_1', 'channels': ['email']}
 
     def of(self, method, suffix):
@@ -312,11 +334,11 @@ class ConnectFromTownHallTests(PostOfficeTestCase):
         fake = FakePostOffice()
         with mock.patch('base.post_office._http', fake):
             response = self.client.post(reverse('console_post_office_templates'), follow=True)
-        (method, url, key, payload), = fake.calls
+        (method, url, key, payload), = fake.of('PUT', '/templates')
         self.assertEqual((method, url, key), ('PUT', 'https://post.example.org/api/v1/templates', 'po_bld_secret'))
-        keys = {t['key'] for t in payload['templates']}
-        self.assertIn('town_hall.shift_reminder', keys)
-        self.assertNotIn('town_hall.event_published', keys)  # a listmonk campaign
+        kinds = {t['key']: t.get('kind', 'app') for t in payload['templates']}
+        self.assertEqual(kinds['town_hall.shift_reminder'], 'app')
+        self.assertEqual(kinds['town_hall.event_published'], 'campaign')
         self.assertContains(response, 'Templates sent to Post Office')
 
 
@@ -380,6 +402,7 @@ class SendThroughPostOfficeTests(PostOfficeTestCase):
         self.assertEqual(payload['template'], 'town_hall.volunteer_message')
         self.assertEqual(payload['to'], {'email': 'vol@example.org', 'external_id': f'user_{self.volunteer.pk}',
                                          'first_name': 'Val', 'language': 'es'})
+        self.assertEqual(payload['list'], 'town-hall-users')
         self.assertEqual(payload['data']['message'], 'Hola')
         self.assertEqual(payload['data']['name'], 'Val')
         self.assertEqual(payload['data']['org'], 'Holy Parish')
@@ -502,3 +525,366 @@ class PostOfficeTemplateTests(PostOfficeTestCase):
         body = email_templates.render('shift_thanks', 'en', brand)['body']
         self.assertIn('{{ if .Tx.Data.points }}', body)
         self.assertIn('<!doctype html>', body)
+
+
+# ---------------------------------------------------------------------------
+# Everything listmonk did, through Post Office: the users list, essential and plain templates,
+# event announcements as campaigns, the newsletter form and the preferences page
+# ---------------------------------------------------------------------------
+
+from django.contrib.auth.models import User as _User  # noqa: E402,F401
+
+from base.models import Profile  # noqa: E402
+
+
+class InlineThread:
+    """threading.Thread that runs its target when started."""
+
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self.target, self.args, self.kwargs = target, args, kwargs or {}
+
+    def start(self):
+        self.target(*self.args, **self.kwargs)
+
+
+class PostOfficeConnectedCase(PostOfficeTestCase):
+    """Connected to Post Office, with its API faked and background jobs run inline."""
+
+    def setUp(self):
+        super().setUp()
+        connect()
+        self.fake = FakePostOffice()
+        for target, value in (('base.post_office._http', self.fake), ('base.post_office.threading.Thread', InlineThread)):
+            patcher = mock.patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def members(self, method='PUT'):
+        return [c for c in self.fake.calls if c[0] == method and '/members/' in c[1]]
+
+
+class UsersListTests(PostOfficeConnectedCase):
+    def test_messages_go_to_the_users_list_which_is_made_once(self):
+        email.deliver('volunteer_message', ['vol@example.org'], {'message': 'Hi', 'message_html': '<p>Hi</p>'}, 'en')
+        email.deliver('volunteer_message', ['vol@example.org'], {'message': 'Again'}, 'en')
+        (_m, url, _k, payload), = self.fake.of('PUT', '/lists/town-hall-users')
+        self.assertEqual(payload['kind'], 'app')
+        self.assertEqual(payload['name']['en'], 'Holy Parish users')
+        self.assertEqual(set(payload['name']), set(email_templates.languages()))
+        first, second = self.fake.of('POST', '/messages')
+        self.assertEqual(first[3]['list'], 'town-hall-users')
+        self.assertNotIn('message_html', first[3]['data'])  # Post Office prints the plain text
+        self.assertEqual(first[3]['data']['message'], 'Hi')
+
+    def test_unknown_list_makes_it_again_and_retries(self):
+        email.deliver('volunteer_message', ['vol@example.org'], {'message': 'Hi'}, 'en')
+        self.fake.fail = [post_office.PostOfficeError('no list', 404, 'unknown_list')]
+        email.deliver('volunteer_message', ['vol@example.org'], {'message': 'Hi'}, 'en')
+        self.assertEqual(len(self.fake.of('PUT', '/lists/town-hall-users')), 2)
+        self.assertEqual(len(self.fake.of('POST', '/messages')), 3)
+
+    def test_a_new_account_is_added_with_its_language(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            user = User.objects.create_user('olena', 'olena@example.org', 'pw', first_name='Olena')
+        Profile.objects.filter(user=user).update(language='uk')
+        with self.captureOnCommitCallbacks(execute=True):
+            user.save()
+        (_m, url, _k, body) = self.members()[-1]
+        self.assertTrue(url.endswith(f'/lists/town-hall-users/members/user_{user.pk}'))
+        self.assertEqual(body, {'email': 'olena@example.org', 'first_name': 'Olena', 'language': 'uk'})
+
+    def test_email_and_name_changes_are_synced(self):
+        self.volunteer.email, self.volunteer.first_name = 'new@example.org', 'Vasyl'
+        with self.captureOnCommitCallbacks(execute=True):
+            self.volunteer.save()
+        body = self.members()[-1][3]
+        self.assertEqual((body['email'], body['first_name']), ('new@example.org', 'Vasyl'))
+
+    def test_logging_in_syncs_nothing(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.volunteer.save(update_fields=['last_login'])
+        self.assertEqual(self.fake.calls, [])
+
+    def test_deactivated_and_deleted_accounts_are_removed(self):
+        self.volunteer.is_active = False
+        with self.captureOnCommitCallbacks(execute=True):
+            self.volunteer.save()
+        (_m, url, _k, _p), = self.members('DELETE')
+        self.assertTrue(url.endswith(f'/members/user_{self.volunteer.pk}'))
+        pk = self.staff.pk
+        with self.captureOnCommitCallbacks(execute=True):
+            self.staff.delete()
+        self.assertTrue(self.members('DELETE')[-1][1].endswith(f'/members/user_{pk}'))
+
+    def test_removing_someone_post_office_never_had_is_fine(self):
+        self.fake.errors[('DELETE', f'/members/user_{self.volunteer.pk}')] = [post_office.PostOfficeError('gone', 404, 'not_found')]
+        post_office.remove_member(self.volunteer.pk)  # no error
+
+    def test_a_language_switch_is_synced(self):
+        self.client.force_login(self.volunteer)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.get('/es/')
+        self.assertEqual(self.members()[-1][3]['language'], 'es')
+
+    def test_failures_never_break_the_request_and_are_shown(self):
+        self.fake.errors[('PUT', f'/members/user_{self.volunteer.pk}')] = [post_office.PostOfficeError('down', 503)]
+        self.volunteer.first_name = 'Changed'
+        with self.captureOnCommitCallbacks(execute=True):
+            self.volunteer.save()
+        self.assertIn('down', post_office.last_error())
+
+    def test_nothing_is_synced_while_not_connected(self):
+        PostOfficeConnection.objects.all().delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            User.objects.create_user('x', 'x@example.org', 'pw')
+        self.assertEqual(self.fake.calls, [])
+
+    def test_connecting_registers_templates_and_syncs_everyone(self):
+        PostOfficeConnection.objects.all().delete()
+        code = self.approve()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post_token(code).status_code, 200)
+        self.assertEqual(len(self.fake.of('PUT', '/templates')), 1)
+        self.assertTrue(self.fake.of('PUT', '/lists/town-hall-users'))
+        synced = {c[1].rsplit('/', 1)[1] for c in self.members()}
+        self.assertEqual(synced, {f'user_{self.staff.pk}', f'user_{self.volunteer.pk}'})
+
+    def test_sync_button_syncs_everyone(self):
+        User.objects.create_user('noemail', '', 'pw')
+        self.client.force_login(self.staff)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('console_post_office_sync'))
+        self.assertEqual(response.status_code, 302)
+        synced = {c[1].rsplit('/', 1)[1] for c in self.members()}  # (the page also synced the staff member's language)
+        self.assertEqual(synced, {f'user_{self.staff.pk}', f'user_{self.volunteer.pk}'})  # not the one without an email
+
+
+class TemplateDefinitionTests(PostOfficeTestCase):
+    def defs(self):
+        with override_settings(LANGUAGES=[('en', 'English'), ('uk', 'Ukrainian')], LANGUAGE_CODE='en'):
+            return {d['key']: d for d in post_office.definitions()}
+
+    def test_only_password_resets_and_system_mail_are_essential(self):
+        essential = {k for k, d in self.defs().items() if d.get('essential')}
+        self.assertEqual(essential, {'town_hall.password_reset', 'town_hall.system'})
+
+    def test_staff_written_messages_are_plain_blocks(self):
+        defs = self.defs()
+        event = defs['town_hall.event_message']['content']['en']['email']
+        self.assertNotIn('html', event)
+        self.assertEqual(event['subject'], 'News about {event}')
+        self.assertIn({'type': 'text', 'text': '{message}'}, event['blocks'])
+        self.assertIn({'type': 'button', 'text': 'View event', 'href': '{link}'}, event['blocks'])
+        volunteer = defs['town_hall.volunteer_message']['content']['en']['email']['blocks']
+        self.assertIn({'type': 'text', 'text': '{message}'}, volunteer)
+        self.assertIn({'type': 'text', 'text': '{link}'}, volunteer)  # optional: empty shows nothing
+        system = defs['town_hall.system']['content']['uk']['email']
+        self.assertEqual(system, {'subject': '{subject}', 'blocks': [{'type': 'text', 'text': '{body}'}]})
+        self.assertNotIn('message_html', defs['town_hall.event_message']['variables'])
+        self.assertIn('html', defs['town_hall.invitation']['content']['en']['email'])  # the rest keep their HTML
+
+    def test_event_published_is_a_campaign_template(self):
+        definition = self.defs()['town_hall.event_published']
+        self.assertEqual(definition['kind'], 'campaign')
+        self.assertNotIn('essential', definition)
+        self.assertEqual(set(definition['variables']), {'org', 'event', 'date', 'location', 'description', 'link'})
+        content = definition['content']['en']['email']
+        self.assertEqual(content['subject'], 'New opportunity: {event}')
+        for name in ('event', 'date', 'location', 'description', 'link'):
+            self.assertIn('{{ %s }}' % name, content['html'])
+        self.assertNotIn('|', ''.join(re.findall(r'{{.*?}}|{%.*?%}', content['html'])))
+        self.assertNotIn('class="th-', content['html'])
+
+
+class AnnouncementTests(PostOfficeConnectedCase):
+    def setUp(self):
+        super().setUp()
+        from events.models import Event
+        start = timezone.now() + timedelta(days=7)
+        self.event = Event.objects.create(
+            title='Food Drive', description='Bring {{ bags }}\n<b>and</b> gloves.', location='Parish Hall',
+            latitude=49.2, longitude=-122.9, start_date=start, end_date=start + timedelta(hours=3))
+        Event.objects.filter(pk=self.event.pk).update(title_uk='Збір їжі')
+        self.event.refresh_from_db()
+        EmailTrigger.objects.create(key='event_published', enabled=True)
+        site = SiteSettings.get_settings()
+        site.post_office_announcement_lists = ['parish-news', 'town-hall-news']
+        site.save()
+
+    def test_a_campaign_in_every_language_to_the_chosen_lists(self):
+        with override_settings(LANGUAGES=[('en', 'English'), ('uk', 'Ukrainian')], LANGUAGE_CODE='en'):
+            result = email.announce_event(self.event, 'https://th.example/en/opportunities/1/', 'en')
+        self.assertEqual(result, 'post_office_sent')
+        (_m, url, _k, payload), = self.fake.of('POST', '/campaigns')
+        self.assertEqual(payload['lists'], ['parish-news', 'town-hall-news'])
+        self.assertEqual(payload['send'], 'now')
+        self.assertEqual(payload['template'], 'town_hall.event_published')
+        self.assertEqual(payload['idempotency_key'], f'event-{self.event.pk}-announced')
+        self.assertEqual(set(payload['content']), {'en', 'uk'})
+        self.assertEqual(payload['content']['uk']['email']['subject'].split(': ', 1)[1], 'Збір їжі')
+        html = payload['content']['en']['email']['html']
+        self.assertIn('Food Drive', html)
+        self.assertIn('Збір їжі', payload['content']['uk']['email']['html'])
+        self.assertIn('&lt;b&gt;and&lt;/b&gt;', html)  # staff text is escaped...
+        self.assertNotIn('{{', html)  # ...and can't become template code
+        self.assertIn('&#123;&#123; bags &#125;&#125;<br>', html)
+        self.assertIn('href="https://th.example/en/opportunities/1/"', html)
+        self.assertEqual(payload['data']['event'], 'Food Drive')
+
+    def test_draft_when_post_office_keeps_it(self):
+        self.fake.campaign_state = 'draft'
+        self.assertEqual(email.announce_event(self.event, 'https://th.example/', 'en'), 'post_office_draft')
+
+    def test_a_language_post_office_lacks_is_left_out(self):
+        self.fake.errors[('POST', '/campaigns')] = [
+            post_office.PostOfficeError('Post Office returned 400: content.tl: not a language Post Office has', 400, 'invalid')]
+        with override_settings(LANGUAGES=[('en', 'English'), ('tl', 'Tagalog')], LANGUAGE_CODE='en'):
+            email.announce_event(self.event, 'https://th.example/', 'en')
+        first, second = self.fake.of('POST', '/campaigns')
+        self.assertNotIn('tl', second[3]['content'])
+        self.assertIn('en', second[3]['content'])
+
+    def test_no_lists_no_announcement(self):
+        site = SiteSettings.get_settings()
+        site.post_office_announcement_lists = []
+        site.save()
+        self.assertIsNone(email.announce_event(self.event, 'https://th.example/', 'en'))
+        self.assertEqual(self.fake.of('POST', '/campaigns'), [])
+
+    def test_trigger_off_no_announcement(self):
+        EmailTrigger.objects.filter(key='event_published').update(enabled=False)
+        self.assertIsNone(email.announce_event(self.event, 'https://th.example/', 'en'))
+        self.assertEqual(self.fake.of('POST', '/campaigns'), [])
+
+    def test_publishing_says_where_it_went(self):
+        from events.models import Event
+        Event.objects.filter(pk=self.event.pk).update(published=False)
+        self.client.force_login(self.staff)
+        with mock.patch('base.push.announce_event'):
+            response = self.client.post(reverse('console_event_publish', args=[self.event.pk]), follow=True)
+        self.assertContains(response, 'Announcement sent through Post Office.')
+        self.assertEqual(len(self.fake.of('POST', '/campaigns')), 1)
+
+    def test_a_failure_is_shown_to_staff(self):
+        from events.models import Event
+        Event.objects.filter(pk=self.event.pk).update(published=False)
+        self.fake.errors[('POST', '/campaigns')] = [post_office.PostOfficeError('Post Office returned 500: boom', 500)]
+        self.client.force_login(self.staff)
+        with mock.patch('base.push.announce_event'):
+            response = self.client.post(reverse('console_event_publish', args=[self.event.pk]), follow=True)
+        self.assertContains(response, 'The Post Office announcement failed')
+
+
+class AnnouncementListsCardTests(PostOfficeConnectedCase):
+    def setUp(self):
+        super().setUp()
+        self.fake.lists = [
+            {'slug': 'parish-news', 'kind': 'campaign', 'name': {'en': 'Parish news', 'uk': 'Новини'}, 'owner': 'staff', 'members': 120},
+            {'slug': 'town-hall-users', 'kind': 'app', 'name': {'en': 'Holy Parish users'}, 'owner': 'you', 'members': 2},
+            {'slug': 'volunteer-news', 'kind': 'campaign', 'name': 'Volunteer news', 'owner': 'you', 'members': 0},
+        ]
+        self.client.force_login(self.staff)
+
+    def test_the_card_offers_campaign_lists_only(self):
+        response = self.client.get(reverse('console_settings_backend'))
+        self.assertContains(response, 'Event announcements go to')
+        self.assertContains(response, 'value="parish-news"')
+        self.assertContains(response, 'value="volunteer-news"')
+        self.assertNotContains(response, 'value="town-hall-users"')
+        self.assertContains(response, 'Made by staff in Post Office')
+        self.assertContains(response, "event announcements aren't sent through Post Office")
+        self.assertNotContains(response, 'listmonk campaigns')
+
+    def test_saving_the_ticked_lists(self):
+        response = self.client.post(reverse('console_post_office_announcements'),
+                                    {'lists': ['parish-news', 'made-up']})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(SiteSettings.get_settings().post_office_announcement_lists, ['parish-news'])
+        page = self.client.get(reverse('console_settings_backend'))
+        self.assertRegex(page.content.decode(), r'value="parish-news"[^>]*checked')
+        self.assertNotContains(page, "aren't sent through Post Office")
+
+    def test_creating_a_list(self):
+        self.client.post(reverse('console_post_office_announcements'), {'lists': ['parish-news'], 'new_list': 'Youth Events!'})
+        (_m, url, _k, payload), = self.fake.of('PUT', '/lists/youth-events')
+        self.assertEqual(payload, {'name': 'Youth Events!', 'kind': 'campaign'})
+        self.assertEqual(SiteSettings.get_settings().post_office_announcement_lists, ['parish-news', 'youth-events'])
+
+    def test_lists_that_cannot_load_say_why(self):
+        self.fake.errors[('GET', '/lists')] = [post_office.PostOfficeError('Post Office unreachable', None)]
+        response = self.client.get(reverse('console_settings_backend'))
+        self.assertContains(response, "Post Office's lists couldn't be loaded")
+
+    def test_when_listmonk_sends_the_card_says_so(self):
+        connect_listmonk(email_service='listmonk')
+        with mock.patch('base.listmonk.get_lists', return_value=[]):
+            response = self.client.get(reverse('console_settings_backend'))
+        self.assertContains(response, 'go out as listmonk campaigns')
+        self.assertNotContains(response, 'Event announcements go to')
+
+
+class NewsletterFormTests(PostOfficeConnectedCase):
+    def choose(self, lists):
+        site = SiteSettings.get_settings()
+        site.post_office_announcement_lists = lists
+        site.save()
+
+    def test_the_form_shows_only_with_lists(self):
+        self.assertNotContains(self.client.get(reverse('terms_of_service')), 'newsletter-form')
+        self.choose(['parish-news'])
+        self.assertContains(self.client.get(reverse('terms_of_service')), 'newsletter-form')
+
+    def test_subscribing_sends_consent_and_the_wording(self):
+        self.choose(['parish-news'])
+        response = self.client.post(reverse('newsletter_subscribe'), {'email': 'visitor@example.org'},
+                                    HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 204)
+        (_m, _u, _k, payload), = self.fake.of('POST', '/subscribe')
+        self.assertEqual(payload['email'], 'visitor@example.org')
+        self.assertEqual(payload['lists'], ['parish-news'])
+        self.assertIs(payload['consent'], True)
+        self.assertEqual(payload['wording'], 'Join our list for local updates.')
+        self.assertIn('Join our list for local updates.', self.client.get(reverse('terms_of_service')).content.decode())
+
+    def test_no_lists_no_sign_up(self):
+        self.client.post(reverse('newsletter_subscribe'), {'email': 'visitor@example.org'}, HTTP_HX_REQUEST='true')
+        self.assertEqual(self.fake.of('POST', '/subscribe'), [])
+
+    def test_a_failure_is_a_friendly_error(self):
+        self.choose(['parish-news'])
+        self.fake.errors[('POST', '/subscribe')] = [post_office.PostOfficeError('down', 503)]
+        response = self.client.post(reverse('newsletter_subscribe'), {'email': 'visitor@example.org'}, follow=True)
+        self.assertContains(response, 'We could not sign you up right now')
+
+
+class EmailPreferencesTests(PostOfficeConnectedCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.volunteer)
+
+    def test_account_settings_link_to_preferences(self):
+        response = self.client.get(reverse('edit_profile'))
+        self.assertContains(response, reverse('email_preferences'))
+        response = self.client.get(reverse('email_preferences'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], 'https://post.example.org/p/abc123/')
+        (_m, url, _k, _p), = self.fake.of('GET', '/preferences-link')
+        self.assertTrue(url.endswith(f'/people/user_{self.volunteer.pk}/preferences-link'))
+
+    def test_someone_post_office_does_not_know_yet_is_added_first(self):
+        self.fake.errors[('GET', '/preferences-link')] = [post_office.PostOfficeError('who?', 404, 'unknown_person')]
+        response = self.client.get(reverse('email_preferences'))
+        self.assertEqual(response['Location'], 'https://post.example.org/p/abc123/')
+        self.assertTrue(self.members())
+
+    def test_failure_goes_back_with_a_message(self):
+        self.fake.errors[('GET', '/preferences-link')] = [post_office.PostOfficeError('down', 503)]
+        response = self.client.get(reverse('email_preferences'), follow=True)
+        self.assertContains(response, "Your email preferences can&#x27;t be opened right now")
+
+    def test_hidden_while_listmonk_sends(self):
+        connect_listmonk(email_service='listmonk')
+        self.assertNotContains(self.client.get(reverse('edit_profile')), reverse('email_preferences'))
+        response = self.client.get(reverse('email_preferences'))
+        self.assertEqual(response['Location'], reverse('edit_profile'))
+        self.assertEqual(self.fake.of('GET', '/preferences-link'), [])

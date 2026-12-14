@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.contrib import messages
@@ -15,7 +16,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
@@ -32,6 +33,8 @@ from .middleware import FirstRunMiddleware
 from .points import award_profile
 from .models import AdminFeedback, Endorsement, HeroSection, Level, Notification, PointsEntry, PointsRules, SiteSettings, Venue
 from .utils import gravatar_exists, photos_first, qr_svg
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_next(request, fallback='home'):
@@ -304,7 +307,30 @@ def edit_profile(request):
         return redirect('edit_profile')
 
     return render(request, 'base/edit_profile.html', {
-        'profile': profile, 'completion': _completion_context(profile), **_skills_context(profile)})
+        'profile': profile, 'completion': _completion_context(profile), **_skills_context(profile),
+        'email_preferences': _post_office_sends() and bool(request.user.email)})
+
+
+def _post_office_sends():
+    from . import email
+
+    return email.service() == email.POST_OFFICE
+
+
+@login_required
+def email_preferences(request):
+    """Send the person to their preferences page in Post Office, where they choose which
+    emails they get from Town Hall and every other list (announcements included)."""
+    from . import post_office
+
+    if not request.user.email or not _post_office_sends():
+        return redirect('edit_profile')
+    try:
+        return redirect(post_office.preferences_link(request.user))
+    except post_office.PostOfficeError as exc:
+        logger.warning('Post Office preferences link for user %s failed: %s', request.user.pk, exc)
+        messages.error(request, _("Your email preferences can't be opened right now. Please try again later."))
+        return redirect('edit_profile')
 
 
 def _completion_context(profile):
@@ -525,28 +551,39 @@ def terms_of_service(request):
     })
 
 
+# The sentence above the footer newsletter form (base/layout.html), sent to Post Office as the
+# consent wording; keep the two the same.
+NEWSLETTER_WORDING = _('Join our list for local updates.')
+
+
 @require_POST
 def newsletter_subscribe(request):
-    """Footer newsletter form: add the address to the listmonk lists picked for the
-    "New event published" campaign. Answers HTMX with a toast; the page stays put."""
-    from . import listmonk
+    """Footer newsletter form: sign the address up to the lists "New event published" goes to:
+    Post Office's announcement lists while it sends (with the form's wording as consent), else
+    the listmonk lists picked for the campaign. Answers HTMX with a toast; the page stays put."""
+    from . import email as email_service, listmonk, post_office
 
     email = (request.POST.get('email') or '').strip()
-    list_ids = listmonk.newsletter_lists()
+    through_post_office = email_service.service() == email_service.POST_OFFICE
+    lists = email_service.newsletter_lists()
     if request.POST.get('nonce'):
         pass  # honeypot filled in: a bot. Pretend it worked.
-    elif not list_ids:
+    elif not lists:
         messages.error(request, _('Newsletter sign-up is not available right now.'))
         email = None
     else:
         try:
             validate_email(email)
-            listmonk.subscribe(email, list_ids)
+            if through_post_office:
+                # Typing an address and pressing Subscribe under this sentence is the consent given.
+                post_office.subscribe(email, lists, NEWSLETTER_WORDING, translation.get_language())
+            else:
+                listmonk.subscribe(email, lists)
         except ValidationError:
             messages.error(request, _('Please enter a valid email address.'))
             email = None
-        except listmonk.ListmonkError as exc:
-            print(f'[listmonk] Newsletter sign-up failed: {exc}')
+        except (listmonk.ListmonkError, post_office.PostOfficeError) as exc:
+            logger.warning('Newsletter sign-up failed: %s', exc)
             messages.error(request, _('We could not sign you up right now. Please try again later.'))
             email = None
     if email is not None:

@@ -445,8 +445,15 @@ def sync_user_to_listmonk(sender, instance, created, update_fields=None, **kwarg
     # Logging in only saves last_login; nothing listmonk cares about changed.
     if update_fields and set(update_fields) <= {'last_login', 'password'}:
         return
-    from . import listmonk
+    from . import listmonk, post_office
     listmonk.queue_sync(instance)
+    post_office.queue_sync(instance)
+
+
+@receiver(post_delete, sender=User)
+def remove_user_from_post_office(sender, instance, **kwargs):
+    from . import post_office
+    post_office.queue_remove(instance.pk)
 
 
 class BellTowerLink(models.Model):
@@ -675,6 +682,9 @@ class SiteSettings(models.Model):
     # (base.email.service(): the chosen one if connected, else whichever is).
     EMAIL_SERVICES = [('post_office', 'Post Office'), ('listmonk', 'listmonk')]
     email_service = models.CharField(max_length=20, choices=EMAIL_SERVICES, default='post_office')
+    # Post Office campaign lists (slugs) "New event published" goes to and the footer newsletter
+    # form signs people up to (base/post_office.py). Empty: no announcements through Post Office.
+    post_office_announcement_lists = models.JSONField(default=list, blank=True)
     # Web push (base/push.py): VAPID keys and the listmonk messenger's password, made on
     # first use; which notification categories are on (missing keys use their defaults);
     # and the "Town Hall push notification" campaign template in listmonk.

@@ -22,6 +22,7 @@ urlpatterns = [
     path('profile/edit/', edit_profile, name='edit_profile'),
     path('profile/skills/', profile_skills, name='profile_skills'),
     path('profile/change-password/', change_password, name='change_password'),
+    path('profile/email-preferences/', email_preferences, name='email_preferences'),
     path('profile/deactivate/', deactivate_account, name='deactivate_account'),
     path('profile/kiosk-code/reset/', reset_kiosk_code, name='reset_kiosk_code'),
     path('profile/', my_profile, name='my_profile'),

@@ -48,7 +48,9 @@ class RememberLanguageMiddleware:
                 and request.session.get('profile_language') != lang):
             from .models import Profile
 
-            Profile.objects.filter(user=user).update(language=lang)
+            if Profile.objects.filter(user=user).exclude(language=lang).update(language=lang):
+                from . import post_office
+                post_office.queue_sync(user)  # Post Office writes to people in their language
             request.session['profile_language'] = lang
         return response
 

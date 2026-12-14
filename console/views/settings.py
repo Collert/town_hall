@@ -339,6 +339,28 @@ def mcp_disconnect(request, token_id):
     return redirect(reverse('console_settings_backend') + '#mcp')
 
 
+def _post_office_context(site):
+    """The Post Office card's lists: the campaign lists Town Hall may send announcements to,
+    with the ones chosen ticked (a chosen one Post Office no longer has is shown as missing)."""
+    if not post_office.is_connected():
+        return {}
+    chosen = list(site.post_office_announcement_lists or [])
+    context = {'post_office_lists': [], 'post_office_lists_error': None, 'post_office_chosen': chosen,
+               'post_office_task': post_office.current_task(), 'post_office_task_error': post_office.last_error()}
+    try:
+        lists = post_office.campaign_lists()
+    except post_office.PostOfficeError as exc:
+        context['post_office_lists_error'] = str(exc)
+        return context
+    slugs = {lst.get('slug') for lst in lists}
+    context['post_office_lists'] = [
+        {'slug': lst.get('slug'), 'name': post_office.list_label(lst), 'members': lst.get('members'),
+         'staff': lst.get('owner') == 'staff', 'checked': lst.get('slug') in chosen} for lst in lists
+    ]
+    context['post_office_missing'] = [slug for slug in chosen if slug not in slugs]
+    return context
+
+
 @staff_required
 def backend_settings(request):
     site = SiteSettings.get_settings()
@@ -405,6 +427,7 @@ def backend_settings(request):
         'belltower_linked': BellTowerLink.objects.filter(belltower_url=belltower_cfg['url']).count() if belltower_me else 0,
         'belltower_linkable': User.objects.filter(is_active=True).exclude(email='').count() if belltower_me else 0,
         'post_office': post_office.connection(),
+        **_post_office_context(site),
         'email_service': email.service(),
         'email_service_choice': site.email_service,
         'site_address': request.build_absolute_uri('/').rstrip('/'),
@@ -442,11 +465,11 @@ def test_email(request):
         messages.error(request, _('Add an email address to your account first.'))
         return HttpResponse(status=204)
     try:
-        send_mail(
-            _('Town Hall test email'),
-            _('Your email settings work. Invitations and password resets will be delivered through listmonk.'),
-            None, [request.user.email],
-        )
+        if email.service() == email.POST_OFFICE:
+            body = _('Your email settings work. Invitations and password resets will be delivered through Post Office.')
+        else:
+            body = _('Your email settings work. Invitations and password resets will be delivered through listmonk.')
+        send_mail(_('Town Hall test email'), body, None, [request.user.email])
     except Exception as exc:  # show the reason (listmonk's message, or a connection error) to the admin
         messages.error(request, _('Sending failed: %(error)s') % {'error': exc})
     else:
@@ -562,6 +585,49 @@ def post_office_templates(request):
             'Templates sent to Post Office: %(created)s new, %(updated)s updated, %(kept)s kept as staff edited them.'
         ) % {k: summary.get(k, 0) for k in ('created', 'updated', 'kept')})
     return redirect(reverse('console_settings_backend') + '#post-office')
+
+
+@staff_required
+@require_POST
+def post_office_sync(request):
+    """Put everyone with an account on Town Hall's list in Post Office, in the background."""
+    if not post_office.is_connected():
+        return redirect(reverse('console_settings_backend') + '#post-office')
+    post_office.run_in_background(gettext_lazy('Syncing people to Post Office'), post_office.sync_all)
+    messages.info(request, _('Syncing everyone with an account to Post Office in the background.'))
+    return redirect(reverse('console_settings_backend') + '#post-office')
+
+
+@staff_required
+@require_POST
+def post_office_announcements(request):
+    """Which campaign lists "New event published" goes to (and the footer newsletter form signs
+    people up to), and "Create a list"."""
+    back = redirect(reverse('console_settings_backend') + '#post-office-announcements')
+    if not post_office.is_connected():
+        return back
+    try:
+        known = {lst['slug'] for lst in post_office.campaign_lists()}
+        chosen = [slug for slug in request.POST.getlist('lists') if slug in known]
+        new_name = request.POST.get('new_list', '').strip()
+        if new_name:
+            slug = post_office.create_campaign_list(new_name)
+            chosen.append(slug)
+            messages.success(request, _('Created the list "%(name)s" in Post Office.') % {'name': new_name})
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return back
+    except post_office.PostOfficeError as exc:
+        messages.error(request, _("Post Office couldn't be reached: %(error)s") % {'error': exc})
+        return back
+    site = SiteSettings.get_settings()
+    site.post_office_announcement_lists = list(dict.fromkeys(chosen))
+    site.save()
+    if chosen:
+        messages.success(request, _('Event announcements will go to the lists you ticked.'))
+    else:
+        messages.info(request, _('No list ticked: event announcements are not sent through Post Office.'))
+    return back
 
 
 @staff_required

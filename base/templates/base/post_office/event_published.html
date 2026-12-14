@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}"New event published" for Post Office (base/email_templates.py: render_event_post_office).
+Rendered twice: with {{ event }}-style placeholders for the campaign template registered as the starting look,
+and with one event's details (escaped, braces turned into entities) as each language's campaign content.{% endcomment %}{% translate "New opportunity" as eyebrow %}{% include 'base/listmonk/_heading.html' with text=event eyebrow=eyebrow %}
+<p class="th-meta">{{ date }}<br>{{ location }}</p>
+{% if description %}<div class="th-text">{{ description }}</div>
+{% endif %}{% translate "See roles and sign up" as label %}{% include 'base/listmonk/_button.html' with href=link label=label %}
