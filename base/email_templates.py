@@ -296,31 +296,14 @@ PLAIN_TRIGGERS = ('event_message', 'volunteer_message', 'system')
 EVENT_FIELDS = ('event', 'date', 'location', 'description', 'link')
 
 
-def _po_literal(value):
-    """User-written text placed in Post Office HTML: escaped, and with braces as entities so
-    Post Office never reads it as template code."""
-    return mark_safe(html.escape(str(value or '')).replace('{', '&#123;').replace('}', '&#125;'))
-
-
-def render_event_post_office(lang, brand, values=None):
-    """{'subject', 'html'} of "New event published" for Post Office in ``lang``.
-
-    Without ``values``: the campaign template registered as the starting look, with
-    {{ event }}-style placeholders. With ``values`` (EVENT_FIELDS -> text in ``lang``): one
-    event's campaign content, everything filled in."""
+def render_event_post_office(lang, brand):
+    """{'subject', 'html'} of "New event published" for Post Office in ``lang``: the campaign
+    template registered as the starting look, with {{ event }}-style placeholders that each
+    announcement fills from its data (post_office.announce_event)."""
     trigger = triggers.BY_KEY['event_published']
     with translation.override(lang):
-        if values is None:
-            context = {key: mark_safe('{{ %s }}' % key) for key in EVENT_FIELDS}
-            context['description'] = mark_safe('<span style="white-space:pre-line">{{ description }}</span>')
-            subject = str(trigger.subject) % {'event': '{event}'}
-        else:
-            context = {key: _po_literal(values.get(key)) for key in EVENT_FIELDS}
-            description = values.get('description') or ''
-            context['description'] = (mark_safe(str(_po_literal(description.replace('\r\n', '\n'))).replace('\n', '<br>'))
-                                      if description.strip() else '')
-            title = str(values.get('event') or '').replace('{', '(').replace('}', ')')
-            subject = str(trigger.subject) % {'event': title}
+        context = {key: mark_safe('{{ %s }}' % key) for key in EVENT_FIELDS}
+        subject = str(trigger.subject) % {'event': '{event}'}
         body = render_to_string('base/post_office/event_published.html', context)
     return {'subject': subject, 'html': _inline_classes(body, po_styles(brand)).strip()}
 

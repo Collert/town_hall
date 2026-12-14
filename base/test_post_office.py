@@ -720,29 +720,20 @@ class AnnouncementTests(PostOfficeConnectedCase):
         self.assertEqual(payload['send'], 'now')
         self.assertEqual(payload['template'], 'town_hall.event_published')
         self.assertEqual(payload['idempotency_key'], f'event-{self.event.pk}-announced')
-        self.assertEqual(set(payload['content']), {'en', 'uk'})
-        self.assertEqual(payload['content']['uk']['email']['subject'].split(': ', 1)[1], 'Збір їжі')
-        html = payload['content']['en']['email']['html']
-        self.assertIn('Food Drive', html)
-        self.assertIn('Збір їжі', payload['content']['uk']['email']['html'])
-        self.assertIn('&lt;b&gt;and&lt;/b&gt;', html)  # staff text is escaped...
-        self.assertNotIn('{{', html)  # ...and can't become template code
-        self.assertIn('&#123;&#123; bags &#125;&#125;<br>', html)
-        self.assertIn('href="https://th.example/en/opportunities/1/"', html)
-        self.assertEqual(payload['data']['event'], 'Food Drive')
+        # The template staff styled in Post Office writes it; the event goes as data, in each language.
+        self.assertNotIn('content', payload)
+        data = payload['data']
+        self.assertEqual(set(data['by_language']), {'en', 'uk'})
+        self.assertEqual(data['by_language']['uk']['event'], 'Збір їжі')
+        self.assertEqual(data['by_language']['en']['event'], 'Food Drive')
+        self.assertEqual(data['event'], 'Food Drive')  # the default language's, for readers of any other
+        self.assertEqual(data['description'], 'Bring {{ bags }}\n<b>and</b> gloves.')  # as written: Post Office escapes it
+        self.assertEqual(data['link'], 'https://th.example/en/opportunities/1/')
+        self.assertEqual(set(data['by_language']['en']), {'event', 'description', 'date', 'location'})
 
     def test_draft_when_post_office_keeps_it(self):
         self.fake.campaign_state = 'draft'
         self.assertEqual(email.announce_event(self.event, 'https://th.example/', 'en'), 'post_office_draft')
-
-    def test_a_language_post_office_lacks_is_left_out(self):
-        self.fake.errors[('POST', '/campaigns')] = [
-            post_office.PostOfficeError('Post Office returned 400: content.tl: not a language Post Office has', 400, 'invalid')]
-        with override_settings(LANGUAGES=[('en', 'English'), ('tl', 'Tagalog')], LANGUAGE_CODE='en'):
-            email.announce_event(self.event, 'https://th.example/', 'en')
-        first, second = self.fake.of('POST', '/campaigns')
-        self.assertNotIn('tl', second[3]['content'])
-        self.assertIn('en', second[3]['content'])
 
     def test_no_lists_no_announcement(self):
         site = SiteSettings.get_settings()

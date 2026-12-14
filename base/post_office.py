@@ -625,9 +625,11 @@ def announcement_lists():
 
 
 def announce_event(event, link, lists):
-    """Start the "New event published" campaign for ``event`` to ``lists``, written out in every
-    enabled language (an event's text is translated per language, and a campaign has one data
-    dict for everyone). Returns Post Office's answer ({id, state, url, problems})."""
+    """Start the "New event published" campaign for ``event`` to ``lists`` from the template
+    registered in Post Office (as staff styled it there). The event goes as the campaign's data:
+    its translated title and description, date and place in every enabled language under
+    ``by_language`` (each reader gets theirs), the link and the organization's name as they are.
+    Returns Post Office's answer ({id, state, url, problems})."""
     from django.utils import formats
 
     from . import email_templates, triggers
@@ -635,32 +637,21 @@ def announce_event(event, link, lists):
     creds = _require()
     ensure_templates(creds)
     site = SiteSettings.get_settings()
-    brand = email_templates.brand_values(site)
-    content, data = {}, None
+    by_language = {}
     for lang in email_templates.languages():
         with translation.override(lang):
-            values = {
-                'event': event.title, 'description': event.description or '', 'link': link,
+            by_language[lang] = {
+                'event': event.title, 'description': (event.description or '').replace('\r\n', '\n'),
                 'date': formats.date_format(timezone.localtime(event.start_date), 'DATETIME_FORMAT'),
                 'location': event.full_location,
             }
-        content[lang] = {'email': email_templates.render_event_post_office(lang, brand, values)}
-        data = data or {'org': site.company_name, **values}  # the default language's, for the template
+    data = {'org': site.company_name, 'link': link, **by_language.get(settings.LANGUAGE_CODE, {}),
+            'by_language': by_language}
     with translation.override(settings.LANGUAGE_CODE):
         name = str(triggers.BY_KEY['event_published'].subject) % {'event': event.title}
     payload = {'template': TEMPLATE_PREFIX + 'event_published', 'name': name[:200], 'lists': list(lists),
-               'content': content, 'data': data, 'send': 'now', 'idempotency_key': f'event-{event.pk}-announced'}
-    url = _endpoint(creds, 'campaigns')
-    for _attempt in range(len(content) + 1):
-        try:
-            return _http('POST', url, creds['api_key'], payload)
-        except PostOfficeError as exc:
-            # A language Post Office doesn't have: leave it out (its readers get the default language).
-            bad = re.match(r'.*content\.([\w-]+)', str(exc)) if exc.code == 'invalid' else None
-            if not bad or bad[1] not in content or bad[1] == settings.LANGUAGE_CODE:
-                raise
-            content.pop(bad[1])
-    raise PostOfficeError('Post Office refused every language of the announcement.')
+               'data': data, 'send': 'now', 'idempotency_key': f'event-{event.pk}-announced'}
+    return _http('POST', _endpoint(creds, 'campaigns'), creds['api_key'], payload)
 
 
 def subscribe(email, lists, wording, language=''):
