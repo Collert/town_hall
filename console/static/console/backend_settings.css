@@ -305,6 +305,108 @@
     margin-top: 1rem;
 }
 
+.post-office-connection {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    border-radius: 1.25rem;
+    background: var(--color-bg-secondary);
+}
+
+.post-office-connection > .material-symbols-outlined {
+    color: var(--color-success);
+}
+
+.post-office-connection strong {
+    display: block;
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.post-office-connection small {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--color-text-tertiary);
+    overflow-wrap: anywhere;
+}
+
+.post-office-connection small a {
+    color: inherit;
+}
+
+.post-office-disconnect:hover {
+    color: var(--color-error);
+}
+
+.post-office-hint code {
+    padding: 0.15rem 0.5rem;
+    border-radius: 1rem;
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.post-office-hint {
+    margin-top: 1rem;
+}
+
+.post-office-connect-row {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.4rem 0;
+}
+
+.post-office-connect-row .c-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.post-office-service {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.post-office-service legend {
+    width: 100%;
+    margin-bottom: 0.25rem;
+}
+
+.post-office-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex: 1 1 12rem;
+    padding: 0.85rem 1rem;
+    border-radius: 1.25rem;
+    background: var(--color-bg-secondary);
+    cursor: pointer;
+}
+
+.post-office-choice:has(input:checked) {
+    box-shadow: inset 0 0 0 2px var(--color-primary-vivid);
+}
+
+.post-office-choice input {
+    margin-top: 0.2rem;
+    accent-color: var(--color-primary-vivid);
+}
+
+.post-office-choice strong {
+    display: block;
+    color: var(--color-text-primary);
+}
+
+.post-office-choice small {
+    font-size: 0.8125rem;
+    color: var(--color-text-tertiary);
+}
+
 .mcp-url {
     display: flex;
     gap: 0.75rem;

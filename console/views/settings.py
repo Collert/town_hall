@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from base import belltower, listmonk
+from base import belltower, email, listmonk, post_office
 from django.db import transaction
 
 from base import points
@@ -342,6 +342,14 @@ def mcp_disconnect(request, token_id):
 @staff_required
 def backend_settings(request):
     site = SiteSettings.get_settings()
+    # Back from connecting on Post Office's side (INTEGRATION.md §0d).
+    po_result = request.GET.get('post_office')
+    if request.method == 'GET' and po_result in ('connected', 'failed'):
+        if po_result == 'connected':
+            messages.success(request, _('Connected to Post Office. Emails now go through it.'))
+        else:
+            messages.error(request, _("Post Office couldn't connect. Try again, or connect from Post Office's Settings > Connected buildings."))
+        return redirect(reverse('console_settings_backend') + '#post-office')
     if request.method == 'POST':
         form = BackendSettingsForm(request.POST, instance=site)
         if form.is_valid():
@@ -396,6 +404,10 @@ def backend_settings(request):
         'belltower_me': belltower_me,
         'belltower_linked': BellTowerLink.objects.filter(belltower_url=belltower_cfg['url']).count() if belltower_me else 0,
         'belltower_linkable': User.objects.filter(is_active=True).exclude(email='').count() if belltower_me else 0,
+        'post_office': post_office.connection(),
+        'email_service': email.service(),
+        'email_service_choice': site.email_service,
+        'site_address': request.build_absolute_uri('/').rstrip('/'),
         'mcp_url': request.build_absolute_uri('/mcp'),
         'mcp_connections': _mcp_connections(),
         'env_overrides': {
@@ -514,3 +526,62 @@ def belltower_disconnect(request):
             "you can remove it under Connected apps on your Bell Tower account page."
         ))
     return redirect('console_settings_backend')
+
+
+# ---------------------------------------------------------------------------
+# Post Office (connected from Post Office's side; see base/post_office.py)
+# ---------------------------------------------------------------------------
+
+@staff_required
+@require_POST
+def post_office_connect(request):
+    """Start connecting from here: send the browser to Post Office's connect form with this
+    Town Hall's address; Post Office brings it back with ?post_office=connected|failed."""
+    try:
+        url = post_office.connect_url(
+            request.POST.get('post_office_url', ''),
+            request.build_absolute_uri('/').rstrip('/'),
+            request.build_absolute_uri(reverse('console_settings_backend')),
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect(reverse('console_settings_backend') + '#post-office')
+    return redirect(url)
+
+
+@staff_required
+@require_POST
+def post_office_templates(request):
+    """Register the email templates in Post Office now ("Update templates in Post Office")."""
+    try:
+        summary = post_office.register_templates()
+    except post_office.PostOfficeError as exc:
+        messages.error(request, _("Post Office didn't take the templates: %(error)s") % {'error': exc})
+    else:
+        messages.success(request, _(
+            'Templates sent to Post Office: %(created)s new, %(updated)s updated, %(kept)s kept as staff edited them.'
+        ) % {k: summary.get(k, 0) for k in ('created', 'updated', 'kept')})
+    return redirect(reverse('console_settings_backend') + '#post-office')
+
+
+@staff_required
+@require_POST
+def email_service(request):
+    """Which service sends emails when both Post Office and listmonk are connected."""
+    choice = request.POST.get('email_service')
+    if choice in dict(SiteSettings.EMAIL_SERVICES):
+        site = SiteSettings.get_settings()
+        site.email_service = choice
+        site.save()
+        messages.success(request, _('Emails now go through %(service)s.') % {'service': dict(SiteSettings.EMAIL_SERVICES)[choice]})
+    return redirect(reverse('console_settings_backend') + '#post-office')
+
+
+@staff_required
+@require_POST
+def post_office_disconnect(request):
+    if post_office.disconnect():
+        messages.success(request, _(
+            'Disconnected from Post Office. Remove Town Hall under Settings > Connected buildings in Post Office too.'
+        ))
+    return redirect(reverse('console_settings_backend') + '#post-office')

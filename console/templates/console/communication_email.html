@@ -26,13 +26,20 @@
 
     {% include 'console/partials/communication_tabs.html' %}
 
+    {% if email_service == 'post_office' %}
+    <div class="comm-notice">
+        <span class="material-symbols-outlined">local_post_office</span>
+        <p>{% blocktrans with name=post_office.name|default:"Post Office" %}Emails go through Post Office ({{ name }}): edit their wording under Templates there. The switches below still decide which events send one; the listmonk templates aren't used while Post Office sends, except for “New event published” campaigns.{% endblocktrans %}</p>
+        <a href="{{ post_office.post_office_url }}" class="c-btn c-btn-dark c-btn-sm" target="_blank" rel="noopener">{% trans "Open Post Office" %}</a>
+    </div>
+    {% endif %}
     {% if task %}
     {% include 'console/partials/listmonk_task.html' %}
-    {% elif not configured %}
+    {% elif not configured and not email_service %}
     <div class="comm-notice">
         <span class="material-symbols-outlined">link_off</span>
-        <p>{% trans "listmonk isn't connected yet, so emails are only printed in the server console. Add your listmonk URL and API token in Organization > Backend; the templates are created for you." %}</p>
-        <a href="{% url 'console_settings_backend' %}" class="c-btn c-btn-dark c-btn-sm">{% trans "Connect listmonk" %}</a>
+        <p>{% trans "No email service is connected yet, so emails are only printed in the server console. Connect Post Office, or add your listmonk server, in Organization > Backend." %}</p>
+        <a href="{% url 'console_settings_backend' %}#post-office" class="c-btn c-btn-dark c-btn-sm">{% trans "Connect Post Office" %}</a>
     </div>
     {% elif error %}
     <div class="comm-notice is-error">

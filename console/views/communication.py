@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from base import listmonk, push, triggers
+from base import email, listmonk, post_office, push, triggers
 from base.models import PushSubscription, SiteSettings
 
 from ..decorators import staff_required
@@ -48,6 +48,8 @@ def email_settings(request):
         'missing': form.missing_count(),
         'task': listmonk.current_task(),
         'task_error': listmonk.last_error(),
+        'email_service': email.service(),
+        'post_office': post_office.connection(),
     })
 
 

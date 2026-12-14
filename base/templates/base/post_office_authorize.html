@@ -1,0 +1,69 @@
+{% extends 'base/bare_layout.html' %}
+{% load static i18n avatar_tags %}
+
+{% block title %}{% if error %}{% trans "Can't connect" %}{% else %}{% trans "Connect Post Office" %}{% endif %} | {{ company_name }}{% endblock %}
+
+{% block extra_css %}
+{# The connect-card look is shared with the Claude connector's consent screen. #}
+<link rel="stylesheet" href="{% static 'mcp_server/authorize.css' %}">
+<link rel="stylesheet" href="{% static 'base/post_office_authorize.css' %}">
+{% endblock %}
+
+{% block content %}
+<main class="connect">
+    {% if error %}
+    <section class="connect-card po-error">
+        <span class="material-symbols-outlined po-error-icon">link_off</span>
+        <h1 class="connect-title">{% trans "Can't connect" %}</h1>
+        <p class="connect-lead">{{ error }}</p>
+        <a href="{% url 'home' %}" class="connect-btn">{% trans "Go to Town Hall" %}</a>
+    </section>
+    {% else %}
+    <section class="connect-card">
+        <header class="connect-head">
+            <span class="connect-mark">
+                {% if site_settings.logo %}<img src="{{ site_settings.logo.url }}" alt="">{% else %}<img src="{% static 'base/town-hall.svg' %}" alt="">{% endif %}
+            </span>
+            <span class="material-symbols-outlined connect-link-icon">sync_alt</span>
+            <span class="connect-mark connect-mark-app"><span class="material-symbols-outlined">local_post_office</span></span>
+        </header>
+
+        <h1 class="connect-title">{% blocktrans with name=org_name host=callback_host %}{{ name }} (Post Office at {{ host }}) wants to connect{% endblocktrans %}</h1>
+        {% if post_office %}<p class="connect-lead po-address">{{ post_office }}</p>{% endif %}
+
+        <div class="connect-account">
+            {% avatar user 'sm' %}
+            <span><small>{% trans "Signed in as" %}</small><strong>{{ user|display_name }}</strong></span>
+        </div>
+
+        <div class="connect-lists">
+            <div class="connect-list is-can">
+                <h2><span class="material-symbols-outlined">check_circle</span>{% trans "Once connected" %}</h2>
+                <ul>
+                    <li>{% trans "Town Hall sends its emails (reminders, sign-ups, invitations, password resets) through Post Office, where staff can edit them" %}</li>
+                    <li>{% trans "Post Office learns the name, email address and language of each person Town Hall writes to" %}</li>
+                </ul>
+            </div>
+        </div>
+
+        {% if not allowed %}
+        <p class="po-notice"><span class="material-symbols-outlined">lock</span>{% trans "Only staff who can change organization settings can connect Post Office. Ask one of them to approve." %}</p>
+        {% endif %}
+
+        <form method="post" class="connect-actions">
+            {% csrf_token %}
+            {% for name, value in fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <button type="submit" name="decision" value="cancel" class="connect-btn">{% trans "Cancel" %}</button>
+            {% if allowed %}
+            <button type="submit" name="decision" value="approve" class="connect-btn connect-btn-primary">
+                <span class="material-symbols-outlined">link</span>{% trans "Approve" %}
+            </button>
+            {% endif %}
+        </form>
+        <p class="connect-foot">
+            {% blocktrans with host=callback_host %}You'll go back to {{ host }}. You can disconnect any time in Organization &gt; Backend.{% endblocktrans %}
+        </p>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

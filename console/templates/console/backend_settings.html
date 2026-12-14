@@ -72,6 +72,58 @@
                 </div>
             </section>
 
+            <section class="c-card" id="post-office">
+                <h2 class="c-card-title"><span class="material-symbols-outlined">local_post_office</span>{% trans "Email and messages (Post Office)" %}</h2>
+                <p class="c-muted backend-intro">{% trans "Post Office sends Town Hall's emails with your organization's look, and shows whether each one went out. Staff can edit every message's wording there." %}</p>
+                {% if post_office %}
+                <div class="post-office-connection">
+                    <span class="material-symbols-outlined">link</span>
+                    <div>
+                        <strong>{{ post_office.name|default:post_office.post_office_url }}</strong>
+                        <small><a href="{{ post_office.post_office_url }}" target="_blank" rel="noopener">{{ post_office.post_office_url }}</a></small>
+                        <small>{% if post_office.connected_by %}{% blocktrans with person=post_office.connected_by|display_name when=post_office.connected_at|date:"DATETIME_FORMAT" %}Connected {{ when }} by {{ person }}{% endblocktrans %}{% else %}{% blocktrans with when=post_office.connected_at|date:"DATETIME_FORMAT" %}Connected {{ when }}{% endblocktrans %}{% endif %}</small>
+                    </div>
+                </div>
+                {% if listmonk_configured %}
+                <fieldset class="post-office-service">
+                    <legend class="c-label">{% trans "Send emails through" %}</legend>
+                    <label class="post-office-choice">
+                        <input type="radio" name="email_service" value="post_office" form="email-service-form" {% if email_service_choice == 'post_office' %}checked{% endif %}>
+                        <span><strong>Post Office</strong><small>{% trans "Wording and look edited in Post Office" %}</small></span>
+                    </label>
+                    <label class="post-office-choice">
+                        <input type="radio" name="email_service" value="listmonk" form="email-service-form" {% if email_service_choice == 'listmonk' %}checked{% endif %}>
+                        <span><strong>listmonk</strong><small>{% trans "The templates in Communication > Email" %}</small></span>
+                    </label>
+                    <button type="submit" form="email-service-form" class="c-btn c-btn-surface c-btn-sm"><span class="material-symbols-outlined">check</span>{% trans "Use this" %}</button>
+                </fieldset>
+                {% endif %}
+                <p class="c-help post-office-hint">{% if listmonk_configured %}{% trans "“New event published” announcements are newsletters: they still go out as listmonk campaigns." %}{% else %}{% trans "“New event published” announcements are newsletters, which Post Office doesn't send for Town Hall yet; connect listmonk below to send them." %}{% endif %}</p>
+                <div class="backend-status-actions">
+                    <a href="{{ post_office.post_office_url }}" class="c-btn c-btn-surface c-btn-sm" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>{% trans "Open Post Office" %}</a>
+                    <button type="submit" form="post-office-templates-form" class="c-btn c-btn-ghost c-btn-sm"><span class="material-symbols-outlined">sync</span>{% trans "Update templates in Post Office" %}</button>
+                    {% if email_service == 'post_office' %}
+                    <button type="button" class="c-btn c-btn-ghost c-btn-sm" hx-post="{% url 'console_settings_test_email' %}" hx-swap="none" hx-indicator="this"><span class="material-symbols-outlined">send</span>{% trans "Send test email" %}</button>
+                    {% endif %}
+                    <button type="submit" form="post-office-disconnect-form" class="c-btn c-btn-ghost c-btn-sm post-office-disconnect"
+                            onclick="return confirm('{% trans "Disconnect Post Office? Town Hall forgets its key; connect again to undo." %}')">
+                        <span class="material-symbols-outlined">link_off</span>{% trans "Disconnect" %}
+                    </button>
+                </div>
+                {% else %}
+                <div class="post-office-connect">
+                    <label class="c-label" for="post-office-url">{% trans "Post Office address" %}</label>
+                    <div class="post-office-connect-row">
+                        <input type="text" id="post-office-url" name="post_office_url" form="post-office-connect-form" class="c-input"
+                               required autocomplete="url" inputmode="url" placeholder="https://post.example.org">
+                        <button type="submit" form="post-office-connect-form" class="c-btn c-btn-dark"><span class="material-symbols-outlined">link</span>{% trans "Connect" %}</button>
+                    </div>
+                    <p class="c-help">{% trans "You'll sign in to Post Office if needed, confirm, then approve here." %}</p>
+                </div>
+                <p class="c-help post-office-hint">{% blocktrans %}Or connect from Post Office: open its Settings &gt; Connected buildings and type this Town Hall's address:{% endblocktrans %} <code>{{ site_address }}</code></p>
+                {% endif %}
+            </section>
+
             <section class="c-card">
                 <h2 class="c-card-title"><span class="material-symbols-outlined">mail</span>{% trans "Email server (listmonk)" %}</h2>
                 <p class="c-muted backend-intro">{% blocktrans %}Point Town Hall at your listmonk server. Which emails are sent, and with which templates, is set in Communication &gt; Email. Without a server, emails are printed in the server console instead (useful for testing).{% endblocktrans %}</p>
@@ -197,7 +249,14 @@
 
             <section class="c-card c-card-tonal">
                 <h2 class="c-card-title">{% trans "Email status" %}</h2>
-                {% if listmonk_error %}
+                {% if email_service == 'post_office' %}
+                <p class="backend-status ok"><span class="material-symbols-outlined">check_circle</span>{% blocktrans with name=post_office.name|default:"Post Office" %}Sending through Post Office ({{ name }}){% endblocktrans %}</p>
+                <div class="backend-status-actions">
+                    <a href="{{ post_office.post_office_url }}" class="c-btn c-btn-surface c-btn-sm" target="_blank" rel="noopener">
+                        <span class="material-symbols-outlined">open_in_new</span>{% trans "Edit messages in Post Office" %}
+                    </a>
+                </div>
+                {% elif listmonk_error %}
                 <p class="backend-status error"><span class="material-symbols-outlined">error</span>{{ listmonk_error }}</p>
                 {% elif listmonk_configured %}
                 <p class="backend-status ok"><span class="material-symbols-outlined">check_circle</span>{% trans "Connected to listmonk" %}</p>
@@ -223,6 +282,10 @@
 
 {# Outside the settings form: these post to their own views. #}
 <form id="belltower-disconnect-form" method="post" action="{% url 'console_belltower_disconnect' %}">{% csrf_token %}</form>
+{% if post_office %}<form id="post-office-disconnect-form" method="post" action="{% url 'console_post_office_disconnect' %}">{% csrf_token %}</form>
+<form id="post-office-templates-form" method="post" action="{% url 'console_post_office_templates' %}">{% csrf_token %}</form>
+<form id="email-service-form" method="post" action="{% url 'console_email_service' %}">{% csrf_token %}</form>
+{% else %}<form id="post-office-connect-form" method="post" action="{% url 'console_post_office_connect' %}">{% csrf_token %}</form>{% endif %}
 <form id="belltower-link-users-form" method="post" action="{% url 'console_belltower_link_users' %}">{% csrf_token %}</form>
 {% for token in mcp_connections %}<form id="mcp-disconnect-{{ token.pk }}" method="post" action="{% url 'console_mcp_disconnect' token.pk %}">{% csrf_token %}</form>{% endfor %}
 <dialog class="c-dialog belltower-dialog" id="belltower-dialog">

@@ -13,4 +13,5 @@ gunicorn
 psycopg[binary]
 sentry-sdk>=2,<3  # 3.x removed send_default_pii and the other options settings.py uses
 pywebpush
+cryptography  # Fernet for stored keys (base/crypto.py); also pulled in by pywebpush
 tzdata>=2026.6

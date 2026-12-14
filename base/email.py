@@ -1,4 +1,8 @@
-"""Sending email through listmonk.
+"""Sending email through Post Office or listmonk.
+
+``service()`` says which: the one chosen in Organization > Backend if it's connected, else
+whichever is connected (Post Office first), else none (emails are printed in the console).
+Campaigns ("New event published") always go through listmonk.
 
 Views call ``notify(trigger, user, data)`` for an app event (base/triggers.py). The
 wording lives in the listmonk template for that trigger and the recipient's language,
@@ -16,7 +20,7 @@ from django.urls import reverse
 from django.utils import formats, timezone, translation
 from django.utils.html import linebreaks, urlize
 
-from . import email_templates, listmonk, push, triggers
+from . import email_templates, listmonk, post_office, push, triggers
 from .models import EmailTemplate, SiteSettings
 
 
@@ -30,11 +34,31 @@ def template_for(trigger, lang):
     return rows.get(lang) or rows.get(settings.LANGUAGE_CODE) or next(iter(rows.values()), None)
 
 
-def deliver(trigger, emails, data, lang=None):
-    """Send now with ``trigger``'s template. Without listmonk, print the data instead."""
+POST_OFFICE, LISTMONK = 'post_office', 'listmonk'
+
+
+def service():
+    """'post_office', 'listmonk' or None: what sends emails now."""
+    choice = SiteSettings.get_settings().email_service
+    if choice == LISTMONK and listmonk.is_configured():
+        return LISTMONK
+    if post_office.is_connected():
+        return POST_OFFICE
+    if listmonk.is_configured():
+        return LISTMONK
+    return None
+
+
+def deliver(trigger, emails, data, lang=None, user=None):
+    """Send now with ``trigger``'s template. With no email service, print the data instead."""
     site = SiteSettings.get_settings()
     data = {'org': site.company_name, **data}
-    if not listmonk.is_configured():
+    sender = service()
+    if sender == POST_OFFICE:
+        for email in emails:
+            post_office.send(trigger, post_office.recipient(email, user if len(emails) == 1 else None, lang), data)
+        return
+    if sender is None:
         message = EmailMessage(
             f'[{trigger}] {triggers.BY_KEY[trigger].label}',
             '\n'.join(f'{key}: {value}' for key, value in data.items()), None, emails)
@@ -57,7 +81,7 @@ def notify(trigger, user, data=None):
     push category (base/push.py) also go to the devices they turned notifications on
     for, if that category is on in Communication > Notifications.
 
-    With listmonk, the email is sent in the background after the transaction
+    With Post Office or listmonk, the email is sent in the background after the transaction
     commits, so a slow or offline server never holds up the request.
     """
     data = {'name': user.first_name or user.username, **(data or {})}
@@ -66,18 +90,24 @@ def notify(trigger, user, data=None):
         return
     profile = getattr(user, 'profile', None)
     lang = (profile and profile.language) or settings.LANGUAGE_CODE
-    if not listmonk.is_configured():
+    if service() is None:
         deliver(trigger, [user.email], data, lang)
         return
     transaction.on_commit(lambda: threading.Thread(
-        target=_deliver_in_background, args=(trigger, user.email, data, lang), daemon=True).start())
+        target=_deliver_in_background, args=(trigger, user.email, data, lang),
+        kwargs={'user_id': user.pk}, daemon=True).start())
 
 
-def _deliver_in_background(trigger, email, data, lang):
+def _deliver_in_background(trigger, email, data, lang, user_id=None):
+    from django.contrib.auth.models import User
+
     try:
-        deliver(trigger, [email], data, lang)
+        user = User.objects.filter(pk=user_id).select_related('profile').first() if user_id else None
+        deliver(trigger, [email], data, lang, user=user)
     except listmonk.ListmonkError as exc:
         print(f'[listmonk] Could not send "{trigger}" email to {email}: {exc}')
+    except post_office.PostOfficeError as exc:
+        print(f'[post office] Could not send "{trigger}" email to {email}: {exc}')
     finally:
         connection.close()
 
@@ -127,13 +157,14 @@ def announce_event(event, link, lang):
 
 class ListmonkEmailBackend(BaseEmailBackend):
     """Django mail backend for messages sent with ``send_mail`` and friends: they go
-    through listmonk with the "system" template, which shows the message as-is.
+    through the email service (Post Office or listmonk) with the "system" template, which
+    shows the message as-is.
 
-    Prints emails to the server console when listmonk isn't configured.
+    Prints emails to the server console when neither is connected.
     """
 
     def send_messages(self, email_messages):
-        if not listmonk.is_configured():
+        if service() is None:
             return ConsoleBackend(fail_silently=self.fail_silently).send_messages(email_messages)
         sent = 0
         for message in email_messages:
@@ -143,7 +174,7 @@ class ListmonkEmailBackend(BaseEmailBackend):
                 deliver('system', message.recipients(), {
                     'subject': message.subject, 'body': message.body, 'html': html,
                 }, translation.get_language())
-            except listmonk.ListmonkError:
+            except (listmonk.ListmonkError, post_office.PostOfficeError):
                 if not self.fail_silently:
                     raise
             else:

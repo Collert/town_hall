@@ -4,7 +4,12 @@ One template per email trigger (base/triggers.py) and enabled language. The seed
 are Django templates in ``base/templates/base/listmonk/`` rendered under each
 language, so every string is translatable; they output listmonk (Go) templates.
 In a seed, ``tx.x`` prints {{ .Tx.Data.x }}, ``tx_if.x`` prints {{ if .Tx.Data.x }},
-``brand.x`` prints {{ $x }} and ``go.end`` / ``go.else`` close Go blocks.
+``tx_range.x`` prints {{ range .Tx.Data.x }} (``item.y`` is then {{ .y }}), ``brand.x`` prints
+{{ $x }} and ``go.end`` / ``go.else`` close Go blocks.
+
+The same seeds also render for Post Office (``render_post_office``): only their ``content``
+block, as Jinja (``{{ x }}``, ``{% if x %}``, ``{% for item in x %}``), with the layout's th-*
+classes turned into inline styles, since Post Office wraps it in its own layout.
 
 Branding: each transactional seed starts with Go variable definitions ($org_name,
 $color_primary, ...) under ``BRAND_MARKER``. ``apply_brand`` rewrites only those
@@ -149,12 +154,114 @@ def render_tx(trigger, lang, brand):
         'tx': _GoExpressions(_tx_value),
         'tx_if': _GoExpressions(lambda key: '{{ if .Tx.Data.%s }}' % key),
         'brand': _GoExpressions(lambda key: '{{ $%s }}' % key),
+        'tx_range': _GoExpressions(lambda key: '{{ range .Tx.Data.%s }}' % key),
+        'item': _GoExpressions(lambda key: '{{ .%s }}' % key),
         'go': {'else': '{{ else }}', 'end': '{{ end }}', 'if_logo': '{{ if $logo_url }}'},
     }
     with translation.override(lang):
         body = render_to_string(f'base/listmonk/{trigger.key}.html', context)
         subject = str(trigger.subject) % _GoExpressions(lambda key: '{{ .Tx.Data.%s }}' % key)
     return {'name': template_name(trigger, lang), 'type': 'tx', 'subject': subject, 'body': body}
+
+
+# ---------------------------------------------------------------------------
+# Post Office (base/post_office.py): the same seeds as Jinja, body only
+# ---------------------------------------------------------------------------
+
+# Post Office's HTML templates can't use filters (no "safe"), so the HTML copies of
+# staff-written text print as their plain text, keeping line breaks.
+PO_FIELD_OUTPUT = {
+    'message_html': '{{ message }}',
+    'html': mark_safe('<div style="white-space:pre-line">{{ body }}</div>'),
+}
+
+
+def po_styles(brand):
+    """Inline styles for the th-* classes the seeds use, from the listmonk layout's stylesheet
+    (base/templates/base/listmonk/_layout.html). The card, header and footer classes belong
+    to that layout and aren't needed: Post Office draws its own."""
+    heading = "font-family:Manrope,Inter,Arial,sans-serif"
+    caps = 'font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase'
+    return {
+        'th-eyebrow': f"margin:0 0 6px;{heading};{caps};color:{brand['color_accent']}",
+        'th-title': f"margin:0 0 20px;{heading};font-size:26px;line-height:1.25;font-weight:800;color:{brand['color_primary']}",
+        'th-text': 'margin:0 0 16px',
+        'th-meta': f"margin:0 0 16px;font-weight:600;color:{brand['color_muted']}",
+        'th-note': f"margin:20px 0 0;font-size:14px;color:{brand['color_muted']}",
+        'th-box': f"margin:20px 0;padding:16px 20px;border-radius:16px;background-color:{brand['color_background']};white-space:pre-line",
+        'th-quote': 'font-style:italic',
+        'th-label': f"margin:20px 0 4px;{caps};color:{brand['color_muted']}",
+        'th-details': f"width:100%;margin:20px 0;border-radius:16px;background-color:{brand['color_background']}",
+        'th-details-label': f"padding:16px 20px 4px;{caps};color:{brand['color_muted']}",
+        'th-details-value': 'padding:0 20px 12px',
+        'th-button-wrap': 'margin:28px 0 8px',
+        'th-button-cell': f"border-radius:999px;background-color:{brand['color_accent']}",
+        'th-button': (f"display:inline-block;padding:14px 28px;border-radius:999px;{heading};font-size:16px;"
+                      f"font-weight:700;color:{brand['color_on_accent']};text-decoration:none"),
+    }
+
+
+_CLASS_ATTR = re.compile(r'\sclass="([^"]*)"')
+
+
+def _inline_classes(body, styles):
+    def repl(match):
+        style = ';'.join(styles[name] for name in match[1].split() if name in styles)
+        return f' style="{style}"' if style else ''
+    return _CLASS_ATTR.sub(repl, body)
+
+
+class _JinjaDialect:
+    """What the seeds' tx/tx_if/tx_range/item/go/brand print, as Post Office Jinja. Blocks are
+    tracked on a stack so ``go.end`` closes an if with endif and a range with endfor."""
+
+    def __init__(self, brand):
+        self.stack = []
+        self.tx = _GoExpressions(lambda key: PO_FIELD_OUTPUT.get(key, '{{ %s }}' % key))
+        self.tx_if = _GoExpressions(lambda key: self._open('if', '{%% if %s %%}' % key))
+        self.tx_range = _GoExpressions(lambda key: self._open('for', '{%% for item in %s %%}' % key))
+        self.item = _GoExpressions(lambda key: '{{ item.%s }}' % key)
+        self.go = _GoExpressions(self._go)
+        # The organization's name is data ("org"); colours and the logo only appear in the layout.
+        self.brand = _GoExpressions(lambda key: '{{ org }}' if key == 'org_name' else brand.get(key, ''))
+
+    def _open(self, kind, tag):
+        self.stack.append(kind)
+        return tag
+
+    def _go(self, key):
+        if key == 'else':
+            return '{% else %}'
+        if key == 'end':
+            return '{%% end%s %%}' % (self.stack.pop() if self.stack else 'if')
+        if key == 'if_logo':
+            return self._open('if', '{% if false %}')
+        raise KeyError(key)
+
+
+def _render_content_block(path, context):
+    """Only the ``content`` block of a seed, without the layout it extends."""
+    from django.template import Context
+    from django.template.loader import get_template
+    from django.template.loader_tags import BlockNode
+
+    template = get_template(path).template
+    block = next(node for node in template.nodelist.get_nodes_by_type(BlockNode) if node.name == 'content')
+    ctx = Context(context)
+    with ctx.render_context.push_state(template), ctx.bind_template(template):
+        return block.render(ctx)
+
+
+def render_post_office(trigger, lang, brand):
+    """{'subject', 'html'} of ``trigger``'s email for Post Office in ``lang``: subject with
+    {field} placeholders, html with Post Office's Jinja subset."""
+    dialect = _JinjaDialect(brand)
+    context = {'lang': lang, 'trigger': trigger, 'tx': dialect.tx, 'tx_if': dialect.tx_if,
+               'tx_range': dialect.tx_range, 'item': dialect.item, 'go': dialect.go, 'brand': dialect.brand}
+    with translation.override(lang):
+        body = _render_content_block(f'base/listmonk/{trigger.key}.html', context)
+        subject = str(trigger.subject) % _GoExpressions(lambda key: '{%s}' % key)
+    return {'subject': subject, 'html': _inline_classes(body, po_styles(brand)).strip()}
 
 
 # ---------------------------------------------------------------------------

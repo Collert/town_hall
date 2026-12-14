@@ -20,7 +20,7 @@ from django.conf.urls.i18n import i18n_patterns
 from django.conf import settings
 from django.views.static import serve
 
-from base import push_views, views as base_views
+from base import post_office, push_views, views as base_views
 
 urlpatterns = [
     # URL for switching language
@@ -40,6 +40,10 @@ urlpatterns = [
     path('push/listmonk/', push_views.listmonk_messenger, name='push_listmonk'),
     # JSON API for other applications (API keys at Console > Organization > API): fixed paths
     path('api/v1/', include('api.urls')),
+    # Post Office (Hamlet's messaging app) connecting: discovery, approval screen, key hand-off (base/post_office.py)
+    path('.well-known/post-office', post_office.discovery, name='post_office_discovery'),
+    path('post-office/authorize', post_office.authorize, name='post_office_authorize'),
+    path('post-office/v1/token', post_office.token, name='post_office_token'),
 ]
 
 # URLs that should be prefixed with language code

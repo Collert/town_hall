@@ -671,6 +671,10 @@ class SiteSettings(models.Model):
     listmonk_logo_source = models.CharField(max_length=255, blank=True, default='', help_text='Logo file the listmonk copy was made from')
     listmonk_brand = models.JSONField(default=dict, blank=True)
     default_from_email = models.CharField(max_length=200, blank=True, default='', help_text='Sender, e.g. "Town Hall <hello@example.org>". Blank uses listmonk\'s default.')
+    # Which connected service sends emails when both Post Office and listmonk are connected
+    # (base.email.service(): the chosen one if connected, else whichever is).
+    EMAIL_SERVICES = [('post_office', 'Post Office'), ('listmonk', 'listmonk')]
+    email_service = models.CharField(max_length=20, choices=EMAIL_SERVICES, default='post_office')
     # Web push (base/push.py): VAPID keys and the listmonk messenger's password, made on
     # first use; which notification categories are on (missing keys use their defaults);
     # and the "Town Hall push notification" campaign template in listmonk.
@@ -734,3 +738,36 @@ class SiteSettings(models.Model):
             settings, created = cls.objects.get_or_create(pk=1)
             cache.set('site_settings', settings, timeout=None)  # Cache indefinitely
         return settings
+
+
+class PostOfficeCode(models.Model):
+    """A one-time code from the Post Office approval screen (base/post_office.py). Only its
+    SHA-256 hash is kept, with the host of the Post Office that asked; it works once, for 10 minutes."""
+    code_hash = models.CharField(max_length=64, unique=True)
+    callback_host = models.CharField(max_length=255)
+    approved_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f'Post Office code for {self.callback_host}'
+
+
+class PostOfficeConnection(models.Model):
+    """The Post Office Town Hall sends its messages through (one at a time: a new
+    connection replaces the old). The building key is stored encrypted (base/crypto.py)."""
+    name = models.CharField(max_length=200, blank=True, default='', help_text="The organization's name in Post Office")
+    post_office_url = ServiceURLField(max_length=500, help_text="Post Office's address")
+    api_url = ServiceURLField(max_length=500)
+    api_key_encrypted = models.TextField()
+    connected_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    connected_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'Post Office {self.post_office_url}'
+
+    @property
+    def api_key(self):
+        from base import crypto
+        return crypto.decrypt(self.api_key_encrypted)
