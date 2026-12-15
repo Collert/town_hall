@@ -475,9 +475,6 @@ def external_id(user_or_pk):
     return f'user_{getattr(user_or_pk, "pk", user_or_pk)}'
 
 
-NEWS_WORDING = 'Has a volunteer account with {org}; new events are announced to its volunteers.'
-
-
 def member(user):
     """What Post Office keeps about a person on the users list."""
     body = {'email': user.email}
@@ -487,16 +484,6 @@ def member(user):
     if profile is not None and profile.language:
         body['language'] = profile.language
     return body
-
-
-def news_member(user):
-    """``member`` plus their yes to news on the users list. Town Hall has nothing to promote: its
-    news is new events, which come with having an account, so the account is the yes (given when
-    they joined). Someone who unsubscribes in Post Office stays unsubscribed: that no is newer."""
-    site = SiteSettings.get_settings()
-    return {**member(user), 'news': True,
-            'consent': {'wording': NEWS_WORDING.format(org=site.company_name or 'Town Hall'),
-                        'given_at': user.date_joined.isoformat()}}
 
 
 def remove_member(user_pk, creds=None):
@@ -516,7 +503,9 @@ def sync_user(user, creds=None):
         remove_member(user.pk, creds)
         return
     ensure_users_list(creds)
-    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], news_member(user))
+    # New events go to this list as updates to everyone on it (Town Hall has nothing to promote), so there is no
+    # separate yes to news: someone who wants none unticks Town Hall on Post Office's preferences page.
+    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], member(user))
     sync_push(user.pk, creds)
 
 

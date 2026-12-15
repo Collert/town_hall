@@ -597,9 +597,9 @@ class UsersListTests(PostOfficeConnectedCase):
         self.assertTrue(url.endswith(f'/lists/town-hall-users/members/user_{user.pk}'))
         self.assertEqual({k: body[k] for k in ('email', 'first_name', 'language')},
                          {'email': 'olena@example.org', 'first_name': 'Olena', 'language': 'uk'})
-        # New events come with the account: it is their yes to news on the users list, given when they joined.
-        self.assertIs(body['news'], True)
-        self.assertEqual(body['consent']['given_at'], user.date_joined.isoformat())
+        # New events are updates to everyone on the users list: no separate yes to news.
+        self.assertNotIn('news', body)
+        self.assertNotIn('consent', body)
 
     def test_email_and_name_changes_are_synced(self):
         self.volunteer.email, self.volunteer.first_name = 'new@example.org', 'Vasyl'
