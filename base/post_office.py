@@ -625,7 +625,9 @@ def register_push(creds=None):
 
 
 def sync_push(user_pk, creds=None):
-    """Tell Post Office whether this person has notifications on (any device of theirs)."""
+    """Tell Post Office whether this person has notifications on (any device of theirs), and keep
+    where their push box on the users list stands (Post Office answers it): theirs alone, so a
+    device turned on here never ticks it again once they unticked it there."""
     from django.contrib.auth.models import User
 
     from .models import PushSubscription
@@ -635,9 +637,23 @@ def sync_push(user_pk, creds=None):
     user = User.objects.select_related('profile').filter(pk=user_pk).first()
     path = _endpoint(creds, f'push-apps/{PUSH_AUDIENCE}/members/{external_id(user_pk)}')
     if user is not None and user.is_active and user.email and PushSubscription.objects.filter(user=user).exists():
-        _http('PUT', path, creds['api_key'], member(user))
+        answer = _http('PUT', path, creds['api_key'], member(user)) or {}
+        _keep_push_choice(user_pk, answer.get('push'))
     else:
         _http('DELETE', path, creds['api_key'])
+
+
+def _keep_push_choice(user_pk, state):
+    from .models import Profile
+    if state in ('on', 'off'):
+        Profile.objects.filter(user_id=user_pk).update(post_office_push_off=state == 'off')
+
+
+def push_held_back(user):
+    """They unticked notifications on Post Office's preferences page: Town Hall's own pushes skip
+    their devices too (base/push.py). Never while Post Office isn't connected."""
+    profile = getattr(user, 'profile', None)
+    return bool(profile and profile.post_office_push_off) and is_connected()
 
 
 def queue_push(user_pk):
@@ -654,7 +670,9 @@ def _push_secret():
 @csrf_exempt
 def push_receive(request):
     """``POST /post-office/v1/push``: a signed batch of notifications from a Post Office campaign.
-    Each goes to that person's devices; answers who Town Hall took and who it couldn't serve."""
+    Each goes to that person's devices; answers who Town Hall took and who it couldn't serve.
+    A ``"type": "preferences"`` body says someone ticked or unticked notifications on Post
+    Office's preferences page: kept on their profile, it holds back Town Hall's own pushes."""
     import hashlib
     import hmac
 
@@ -675,8 +693,17 @@ def push_receive(request):
         key = str(body.get('idempotency_key') or '')[:200]
     except (ValueError, AttributeError, UnicodeDecodeError):
         return _error('invalid_request', 'The body must be JSON.')
-    if not isinstance(messages, list) or body.get('audience') != PUSH_AUDIENCE:
-        return _error('invalid_request', 'Unknown audience or no messages list.')
+    if body.get('audience') != PUSH_AUDIENCE:
+        return _error('invalid_request', 'Unknown audience.')
+    if body.get('type') == 'preferences':
+        people = body.get('people') if isinstance(body.get('people'), list) else []
+        for row in people[:500]:
+            prefix, _sep, pk = str((row or {}).get('external_id') or '').partition('_') if isinstance(row, dict) else ('', '', '')
+            if prefix == 'user' and pk.isdigit():
+                _keep_push_choice(int(pk), row.get('push'))
+        return JsonResponse({'ok': True})
+    if not isinstance(messages, list):
+        return _error('invalid_request', 'No messages list.')
     if key:
         seen = cache.get(PUSH_SEEN_KEY.format(key))
         if seen is not None:

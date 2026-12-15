@@ -262,9 +262,11 @@ def notify(key, user, data=None):
     category is on. ``data`` is the event's email data; ``link`` is where a click goes."""
     from .models import PushSubscription
 
+    from .post_office import push_held_back
+
     if key not in BY_KEY or not user.is_active or not is_on(key):
         return
-    if not PushSubscription.objects.filter(user=user).exists():
+    if push_held_back(user) or not PushSubscription.objects.filter(user=user).exists():
         return
     run_after_commit(_push_to_user, key, user.pk, dict(data or {}))
 
@@ -299,8 +301,13 @@ def _push_event(event_pk, base_url):
     event = Event.objects.select_related('venue').filter(pk=event_pk, published=True).first()
     if not event:
         return
+    from .post_office import is_connected
+
     payloads = {}
-    for subscription in PushSubscription.objects.filter(user__is_active=True).select_related('user__profile'):
+    devices = PushSubscription.objects.filter(user__is_active=True).select_related('user__profile')
+    if is_connected():  # they unticked notifications on Post Office's preferences page
+        devices = devices.exclude(user__profile__post_office_push_off=True)
+    for subscription in devices:
         lang = _language(subscription.user)
         if lang not in payloads:
             with translation.override(lang):

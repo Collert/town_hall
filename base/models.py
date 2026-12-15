@@ -100,6 +100,7 @@ class Profile(models.Model):
     admin_notes = models.TextField(blank=True, default='', help_text='Internal notes visible to staff only')
     language = models.CharField(max_length=10, blank=True, default='', help_text='Language the user last browsed in; emails use it')
     profile_reminders_sent = models.PositiveSmallIntegerField(default=0, help_text='Complete-your-profile reminder emails sent so far (base/profile_completion.py)')
+    post_office_push_off = models.BooleanField(default=False, help_text="They unticked Town Hall's notifications on Post Office's preferences page: no device of theirs gets any (base/post_office.py)")
 
     def avatar_url(self, size=192):
         """URL of the picture to show: the Gravatar if chosen, else the upload, else None (initials)."""

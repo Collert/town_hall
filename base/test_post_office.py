@@ -939,3 +939,31 @@ class PushTests(PostOfficeConnectedCase):
             self.assertEqual(self.post(body).json()['accepted'], [f'user_{self.volunteer.pk}'])  # a retry
             self.assertEqual(len(sent), 1)
         self.assertEqual(self.post(body, secret='wrong').status_code, 401)
+
+    def test_their_notifications_box_in_post_office_holds_back_every_device(self):
+        """Unticked on Post Office's preferences page: Town Hall's own pushes (shift reminders and the
+        like) skip all their devices until they tick it again; the account page says why."""
+        from base import push
+        from base.models import Profile
+        PostOfficeConnection.objects.update(push_secret_encrypted=crypto.encrypt('s' * 43))
+        self.add_device(self.volunteer)
+        ident = f'user_{self.volunteer.pk}'
+        self.assertEqual(self.post({'type': 'preferences', 'audience': 'notifications', 'idempotency_key': 'pref_1',
+                                    'people': [{'external_id': ident, 'push': 'off'}]}).status_code, 200)
+        self.assertTrue(Profile.objects.get(user=self.volunteer).post_office_push_off)
+        self.volunteer.refresh_from_db()
+        with mock.patch('base.push.is_on', return_value=True), mock.patch('base.push.run_after_commit') as run:
+            push.notify('shift_reminder', self.volunteer, {})
+            run.assert_not_called()
+        self.client.force_login(self.volunteer)
+        self.assertContains(self.client.get(reverse('edit_profile')), 'none of your devices gets them')
+
+        # Ticked again there (or a member PUT answers "on"): their devices get them again.
+        self.fake.calls.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            post_office.sync_push(self.volunteer.pk)
+        self.assertFalse(Profile.objects.get(user=self.volunteer).post_office_push_off)
+        self.volunteer.refresh_from_db()
+        with mock.patch('base.push.is_on', return_value=True), mock.patch('base.push.run_after_commit') as run:
+            push.notify('shift_reminder', self.volunteer, {})
+            run.assert_called_once()

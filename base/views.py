@@ -308,7 +308,13 @@ def edit_profile(request):
 
     return render(request, 'base/edit_profile.html', {
         'profile': profile, 'completion': _completion_context(profile), **_skills_context(profile),
-        'email_preferences': _post_office_sends() and bool(request.user.email)})
+        'email_preferences': _post_office_sends() and bool(request.user.email),
+        'push_held_back': _push_held_back(request.user)})
+
+
+def _push_held_back(user):
+    from .post_office import push_held_back
+    return push_held_back(user)
 
 
 def _post_office_sends():
