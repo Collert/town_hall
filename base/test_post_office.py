@@ -595,7 +595,11 @@ class UsersListTests(PostOfficeConnectedCase):
             user.save()
         (_m, url, _k, body) = self.members()[-1]
         self.assertTrue(url.endswith(f'/lists/town-hall-users/members/user_{user.pk}'))
-        self.assertEqual(body, {'email': 'olena@example.org', 'first_name': 'Olena', 'language': 'uk'})
+        self.assertEqual({k: body[k] for k in ('email', 'first_name', 'language')},
+                         {'email': 'olena@example.org', 'first_name': 'Olena', 'language': 'uk'})
+        # New events come with the account: it is their yes to news on the users list, given when they joined.
+        self.assertIs(body['news'], True)
+        self.assertEqual(body['consent']['given_at'], user.date_joined.isoformat())
 
     def test_email_and_name_changes_are_synced(self):
         self.volunteer.email, self.volunteer.first_name = 'new@example.org', 'Vasyl'
@@ -698,6 +702,9 @@ class TemplateDefinitionTests(PostOfficeTestCase):
             self.assertIn('{{ %s }}' % name, content['html'])
         self.assertNotIn('|', ''.join(re.findall(r'{{.*?}}|{%.*?%}', content['html'])))
         self.assertNotIn('class="th-', content['html'])
+        note = definition['content']['en']['notification']  # the short form for phones with notifications on
+        self.assertIn('{event}', note['text'])
+        self.assertEqual(note['button_url'], '{link}')
 
 
 class AnnouncementTests(PostOfficeConnectedCase):
@@ -715,12 +722,13 @@ class AnnouncementTests(PostOfficeConnectedCase):
         site.post_office_announcement_lists = ['parish-news', 'town-hall-news']
         site.save()
 
-    def test_a_campaign_in_every_language_to_the_chosen_lists(self):
+    def test_a_campaign_in_every_language_to_the_users_and_the_chosen_lists(self):
         with override_settings(LANGUAGES=[('en', 'English'), ('uk', 'Ukrainian')], LANGUAGE_CODE='en'):
             result = email.announce_event(self.event, 'https://th.example/en/opportunities/1/', 'en')
         self.assertEqual(result, 'post_office_sent')
         (_m, url, _k, payload), = self.fake.of('POST', '/campaigns')
-        self.assertEqual(payload['lists'], ['parish-news', 'town-hall-news'])
+        self.assertEqual(payload['lists'], ['town-hall-users', 'parish-news', 'town-hall-news'])
+        self.assertEqual(payload['channels'], ['email', 'push'])  # by email, and on phones with notifications on
         self.assertEqual(payload['send'], 'now')
         self.assertEqual(payload['template'], 'town_hall.event_published')
         self.assertEqual(payload['idempotency_key'], f'event-{self.event.pk}-announced')
@@ -739,12 +747,13 @@ class AnnouncementTests(PostOfficeConnectedCase):
         self.fake.campaign_state = 'draft'
         self.assertEqual(email.announce_event(self.event, 'https://th.example/', 'en'), 'post_office_draft')
 
-    def test_no_lists_no_announcement(self):
+    def test_without_lists_it_goes_to_the_users(self):
         site = SiteSettings.get_settings()
         site.post_office_announcement_lists = []
         site.save()
-        self.assertIsNone(email.announce_event(self.event, 'https://th.example/', 'en'))
-        self.assertEqual(self.fake.of('POST', '/campaigns'), [])
+        self.assertEqual(email.announce_event(self.event, 'https://th.example/', 'en'), 'post_office_sent')
+        (_m, _url, _k, payload), = self.fake.of('POST', '/campaigns')
+        self.assertEqual(payload['lists'], ['town-hall-users'])
 
     def test_trigger_off_no_announcement(self):
         EmailTrigger.objects.filter(key='event_published').update(enabled=False)
@@ -787,7 +796,7 @@ class AnnouncementListsCardTests(PostOfficeConnectedCase):
         self.assertContains(response, 'value="volunteer-news"')
         self.assertNotContains(response, 'value="town-hall-users"')
         self.assertContains(response, 'Made by staff in Post Office')
-        self.assertContains(response, "event announcements aren't sent through Post Office")
+        self.assertContains(response, 'event announcements go to Town Hall users only')
         self.assertNotContains(response, 'listmonk campaigns')
 
     def test_saving_the_ticked_lists(self):
@@ -896,6 +905,7 @@ class PushTests(PostOfficeConnectedCase):
         with self.captureOnCommitCallbacks(execute=True):
             device = self.add_device(self.volunteer)
         (_m, url, _k, body), = self.fake.of('PUT', '/push-apps/notifications')
+        self.assertEqual(body['list'], 'town-hall-users')  # a channel of the users list, not a list of its own
         self.assertEqual((body['label'], body['endpoint']), ('Notifications', '/post-office/v1/push'))
         self.assertEqual(crypto.decrypt(PostOfficeConnection.objects.get().push_secret_encrypted), 's' * 43)
         self.assertEqual(len(self.fake.of('PUT', f'/push-apps/notifications/members/user_{self.volunteer.pk}')), 1)

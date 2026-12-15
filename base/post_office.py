@@ -380,6 +380,12 @@ def definitions():
             if trigger.key in ESSENTIAL:
                 definition['essential'] = True
         definition['content'] = {lang: {'email': render(lang)} for lang in languages}
+        if trigger.campaign:  # a short form for people's phones (the Notifications channel) and Telegram
+            for lang in languages:
+                with translation.override(lang):
+                    definition['content'][lang]['notification'] = {
+                        'text': str(_('*{event}*: {date}, {location}')), 'button_label': str(_('See the event')),
+                        'button_url': '{link}'}
         result.append(definition)
     return result
 
@@ -469,6 +475,9 @@ def external_id(user_or_pk):
     return f'user_{getattr(user_or_pk, "pk", user_or_pk)}'
 
 
+NEWS_WORDING = 'Has a volunteer account with {org}; new events are announced to its volunteers.'
+
+
 def member(user):
     """What Post Office keeps about a person on the users list."""
     body = {'email': user.email}
@@ -478,6 +487,16 @@ def member(user):
     if profile is not None and profile.language:
         body['language'] = profile.language
     return body
+
+
+def news_member(user):
+    """``member`` plus their yes to news on the users list. Town Hall has nothing to promote: its
+    news is new events, which come with having an account, so the account is the yes (given when
+    they joined). Someone who unsubscribes in Post Office stays unsubscribed: that no is newer."""
+    site = SiteSettings.get_settings()
+    return {**member(user), 'news': True,
+            'consent': {'wording': NEWS_WORDING.format(org=site.company_name or 'Town Hall'),
+                        'given_at': user.date_joined.isoformat()}}
 
 
 def remove_member(user_pk, creds=None):
@@ -497,7 +516,7 @@ def sync_user(user, creds=None):
         remove_member(user.pk, creds)
         return
     ensure_users_list(creds)
-    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], member(user))
+    _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], news_member(user))
     sync_push(user.pk, creds)
 
 
@@ -594,21 +613,26 @@ PUSH_ENDPOINT = '/post-office/v1/push'
 PUSH_SEEN_KEY = 'post_office:push:{}'  # a batch already taken, its answer (two days)
 
 
+PUSH_LIST_KEY = 'post_office:push_list:{}'  # the connection's channel already rides on the users list
+
+
 def register_push(creds=None):
     """Set up Town Hall's push channel in Post Office (``PUT push-apps/notifications``) once per
-    connection and keep the secret it signs deliveries with."""
+    connection and keep the secret it signs deliveries with. Push is a channel of the users list,
+    not a list of its own: a campaign to Town Hall users reaches people's devices next to email."""
     creds = creds or _require()
     conn = connection()
-    if conn is None or conn.push_secret_encrypted:
+    if conn is None or (conn.push_secret_encrypted and cache.get(PUSH_LIST_KEY.format(conn.pk)) == USERS_LIST):
         return
     with translation.override(settings.LANGUAGE_CODE):
         label = str(_('Notifications'))
     answer = _http('PUT', _endpoint(creds, f'push-apps/{PUSH_AUDIENCE}'), creds['api_key'],
-                   {'label': label, 'endpoint': PUSH_ENDPOINT})
+                   {'label': label, 'endpoint': PUSH_ENDPOINT, 'list': USERS_LIST})
     secret = str((answer or {}).get('secret') or '')
     if secret:
         from . import crypto
         PostOfficeConnection.objects.filter(pk=conn.pk).update(push_secret_encrypted=crypto.encrypt(secret))
+    cache.set(PUSH_LIST_KEY.format(conn.pk), USERS_LIST, timeout=None)
 
 
 def sync_push(user_pk, creds=None):
@@ -729,16 +753,17 @@ def create_campaign_list(name, creds=None):
 
 
 def announcement_lists():
-    """The campaign lists "New event published" goes to through Post Office; empty while Post
-    Office isn't connected."""
+    """The extra campaign lists "New event published" goes to through Post Office (it always goes
+    to the users list); empty while Post Office isn't connected."""
     if not is_connected():
         return []
     return list(SiteSettings.get_settings().post_office_announcement_lists or [])
 
 
 def announce_event(event, link, lists):
-    """Start the "New event published" campaign for ``event`` to ``lists`` from the template
-    registered in Post Office (as staff styled it there). The event goes as the campaign's data:
+    """Start the "New event published" campaign for ``event`` from the template registered in
+    Post Office (as staff styled it there), to the users list (by email and on the phones of
+    people with notifications on) and the extra ``lists``. The event goes as the campaign's data:
     its translated title and description, date and place in every enabled language under
     ``by_language`` (each reader gets theirs), the link and the organization's name as they are.
     Returns Post Office's answer ({id, state, url, problems})."""
@@ -761,7 +786,8 @@ def announce_event(event, link, lists):
             'by_language': by_language}
     with translation.override(settings.LANGUAGE_CODE):
         name = str(triggers.BY_KEY['event_published'].subject) % {'event': event.title}
-    payload = {'template': TEMPLATE_PREFIX + 'event_published', 'name': name[:200], 'lists': list(lists),
+    payload = {'template': TEMPLATE_PREFIX + 'event_published', 'name': name[:200],
+               'lists': list(dict.fromkeys([USERS_LIST, *lists])), 'channels': ['email', 'push'],
                'data': data, 'send': 'now', 'idempotency_key': f'event-{event.pk}-announced'}
     return _http('POST', _endpoint(creds, 'campaigns'), creds['api_key'], payload)
 

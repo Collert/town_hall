@@ -135,9 +135,9 @@ def send_welcome_email(request, user):
 def announce_event(event, link, lang):
     """'New event published', when the trigger is on.
 
-    Through Post Office: a campaign to the announcement lists picked on the Backend card, in
-    every language (base/post_office.py). Returns 'post_office_sent', or 'post_office_draft' when
-    Post Office kept it as a draft (no newsletter sender yet...), or None with no lists.
+    Through Post Office: a campaign to "Town Hall users" by email and push, plus the lists picked
+    on the Backend card, in every language (base/post_office.py). Returns 'post_office_sent', or
+    'post_office_draft' when Post Office kept it as a draft (no newsletter sender yet...).
 
     Through listmonk: a visual campaign to "Town Hall users" (plus any lists staff added),
     built from the trigger's visual template in ``lang``. Returns 'sent' or 'draft'.
@@ -150,10 +150,7 @@ def announce_event(event, link, lang):
     if not enabled or sender is None:
         return None
     if sender == POST_OFFICE:
-        lists = post_office.announcement_lists()
-        if not lists:
-            return None
-        answer = post_office.announce_event(event, link, lists)
+        answer = post_office.announce_event(event, link, post_office.announcement_lists())
         return 'post_office_draft' if answer.get('state') == 'draft' else 'post_office_sent'
     site = SiteSettings.get_settings()
     if not site.listmonk_list_id:

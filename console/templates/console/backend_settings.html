@@ -101,7 +101,7 @@
                 {% if email_service == 'post_office' %}
                 <div class="post-office-announcements" id="post-office-announcements">
                     <h3 class="backend-subhead">{% trans "Event announcements go to" %}</h3>
-                    <p class="c-help">{% trans "“New event published” is a newsletter: Post Office sends it to the lists ticked here, and the newsletter form in the site's footer signs visitors up to them. People unsubscribe from Post Office's preferences page." %}</p>
+                    <p class="c-help">{% trans "“New event published” always goes to everyone with an account (Town Hall users): by email, and on their phone when they turned notifications on. Tick lists here to send it to them too; the newsletter form in the site's footer signs visitors up to them. People unsubscribe from Post Office's preferences page." %}</p>
                     {% if post_office_lists_error %}
                     <p class="c-help post-office-error">{% blocktrans with error=post_office_lists_error %}Post Office's lists couldn't be loaded: {{ error }}{% endblocktrans %}</p>
                     {% else %}
@@ -125,7 +125,7 @@
                                aria-label="{% trans 'New list name' %}" placeholder="{% trans 'Create a list, e.g. Volunteer news' %}">
                         <button type="submit" form="post-office-announcements-form" class="c-btn c-btn-surface c-btn-sm"><span class="material-symbols-outlined">check</span>{% trans "Save lists" %}</button>
                     </div>
-                    {% if not post_office_chosen %}<p class="c-help post-office-hint">{% trans "No list is ticked, so event announcements aren't sent through Post Office and the footer newsletter form is hidden." %}</p>{% endif %}
+                    {% if not post_office_chosen %}<p class="c-help post-office-hint">{% trans "No list is ticked, so event announcements go to Town Hall users only and the footer newsletter form is hidden." %}</p>{% endif %}
                     {% endif %}
                 </div>
                 {% else %}
