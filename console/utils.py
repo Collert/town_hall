@@ -97,16 +97,21 @@ def slots_with_counts(queryset):
 
 def role_staffing(event, slots=None):
     """Aggregate an event's slots (or just ``slots``, annotated with signup_count) by role:
-    required, filled, and slot list."""
+    required, filled, extra, and slot list.
+
+    Only the needed headcount counts toward staffing: `filled` takes at most `required_qty`
+    from each slot, and anyone beyond that (the slot's extra spots) is counted in `extra`."""
     if slots is None:
         slots = slots_with_counts(event.role_slots.select_related('role').order_by('start_time'))
     roles = {}
     for slot in slots:
         entry = roles.setdefault(slot.role_id, {
-            'role': slot.role, 'required': 0, 'filled': 0, 'slots': [],
+            'role': slot.role, 'required': 0, 'filled': 0, 'extra': 0, 'slots': [],
         })
+        slot.extra_count = max(0, slot.signup_count - slot.required_qty)
         entry['required'] += slot.required_qty
-        entry['filled'] += slot.signup_count
+        entry['filled'] += slot.signup_count - slot.extra_count
+        entry['extra'] += slot.extra_count
         entry['slots'].append(slot)
     for entry in roles.values():
         required, filled = entry['required'], entry['filled']

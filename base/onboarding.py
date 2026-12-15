@@ -296,9 +296,12 @@ The **Roles & Staffing** tab is where an event gets its volunteers.
 Click **Add Role to Event**:
 
 1. **Select Role** from your Role Directory, or **Create a new role template** if it doesn't exist yet.
-2. **Define Time Slots**: for each slot, the **Date**, **Time Range**, **Volunteers Needed** and
-   **Extra allowed** (how many more than needed may sign up). Use **Add Another Slot** for more shifts
-   of the same role, such as a morning and an afternoon shift.
+2. **Define Time Slots**: for each slot, the **Date**, **Time Range**, **Volunteers Needed** (the
+   fewest people the station needs to run) and **Extra allowed** (how many more can fit, as backups or
+   extra hands). With 3 needed and 2 extra, volunteers see 5 open spots; once 3 have signed up, the
+   slot counts as staffed and the rest can still **join as backup**. Staffing figures count only the
+   needed people, with extras shown as "+N extra". Use **Add Another Slot** for more shifts of the same
+   role, such as a morning and an afternoon shift.
 3. **Open sign-up**: leave it on so any eligible volunteer can sign up. Turn it off to make the slots
    **invite-only**.
 4. Save, or choose **Add & Invite Volunteers** to go straight to invitations.

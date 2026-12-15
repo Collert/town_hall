@@ -2674,7 +2674,7 @@ class ChainOfCommandConsoleTests(ChainOfCommandFixture):
         slot.signups.add(self.vol, self.mate)
         dialog = self.client.get(reverse('console_slot_edit', args=[self.event.pk, slot.pk]))
         self.assertFalse(dialog.context['picker'])
-        self.assertContains(dialog, 'Sign-ups (2 of 3)')
+        self.assertContains(dialog, 'Sign-ups (2 of 3 needed)')
         self.assertContains(dialog, 'slot-signup-preview')
         self.assertNotContains(dialog, 'name="lead"')
         for person in (self.vol, self.mate):
@@ -3287,3 +3287,56 @@ class FeedbackFixesTests(ConsoleFixture):
     def test_module_editor_has_no_complexity_field(self):
         response = self.client.get(reverse('console_module_edit', args=[self.module.pk]))
         self.assertNotIn('complexity_level', response.context['form'].fields)
+
+
+class ExtraSpotsTests(ConsoleFixture):
+    """`required_qty` is the minimum a station needs; `allowed_overstaffing_qty` is how many
+    more can fit. Volunteers can sign up for extras as backup; staffing counts only the needed."""
+
+    def setUp(self):
+        now = timezone.now()
+        self.event = make_event('Cleanup Day', now + timedelta(days=3), now + timedelta(days=3, hours=6), published=True)
+        self.cleanup = EventRoleSlot.objects.create(event=self.event, role=self.role, start_time=self.event.start_date,
+                                                    end_time=self.event.start_date + timedelta(hours=2),
+                                                    required_qty=1, allowed_overstaffing_qty=2)
+        self.cleanup.add_signup(self.mate)
+
+    def signup(self, user):
+        self.client.force_login(user)
+        return self.client.post(reverse('role_slot_signup', args=[self.cleanup.pk]), follow=True)
+
+    def test_volunteers_can_sign_up_as_backup_until_capacity(self):
+        self.assertTrue(self.cleanup.is_fully_staffed())
+        page = self.client.get(reverse('opportunity_detail', args=[self.event.pk]))
+        self.assertContains(page, '2 spots left')
+        self.client.force_login(self.vol)
+        page = self.client.get(reverse('opportunity_detail', args=[self.event.pk]))
+        self.assertContains(page, "Team's covered")
+        self.assertContains(page, 'Join as backup')
+
+        response = self.signup(self.vol)
+        self.assertContains(response, 'as extra help')
+        self.assertTrue(self.cleanup.user_signed_up(self.vol))
+
+        self.cleanup.add_signup(self.staff)
+        self.assertTrue(self.cleanup.is_at_capacity())
+        extra = User.objects.create_user('extra', 'extra@example.com', 'pw-extra-123')
+        TrainingModuleCompletion.objects.create(training_module=self.module, user=extra)
+        response = self.signup(extra)
+        self.assertContains(response, 'just filled up')
+        self.assertFalse(self.cleanup.user_signed_up(extra))
+
+    def test_staffing_counts_only_needed_people(self):
+        self.cleanup.add_signup(self.vol)
+        self.assertEqual((self.event.total_filled(), self.event.total_extra(), self.event.staffing_progress()), (1, 1, 100))
+        # A second, empty slot of the same role isn't covered by the first one's extras.
+        EventRoleSlot.objects.create(event=self.event, role=self.role, start_time=self.event.start_date + timedelta(hours=2),
+                                     end_time=self.event.start_date + timedelta(hours=4), required_qty=1)
+        from console.utils import role_staffing
+        entry = role_staffing(self.event)[0]
+        self.assertEqual((entry['filled'], entry['required'], entry['extra'], entry['status']), (1, 2, 1, 'understaffed'))
+
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse('console_event_roles', args=[self.event.pk]))
+        self.assertContains(page, '1/2 filled')
+        self.assertContains(page, '+1 extra')

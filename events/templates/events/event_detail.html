@@ -484,6 +484,12 @@
                                             <span class="text-muted">{% trans "Full" %}</span> <span class="material-symbols-outlined text-muted" style="font-size:1.25rem;">block</span>
                                         {% elif ts.conflict %}
                                             <span class="text-muted">{% trans "Overlaps another shift of yours" %}</span> <span class="material-symbols-outlined text-muted" style="font-size:1.25rem;">event_busy</span>
+                                        {% elif ts.needs_met %}
+                                            <span class="timeslot-backup">
+                                                <span class="timeslot-backup-title">{% trans "Team's covered" %}</span>
+                                                <span class="timeslot-backup-note">{% blocktranslate count counter=ts.available %}{{ counter }} backup spot left{% plural %}{{ counter }} backup spots left{% endblocktranslate %}</span>
+                                            </span>
+                                            <span class="badge-backup">{% trans "Join as backup" %}</span>
                                         {% else %}
                                             <span class="{% if ts.available <= 2 %}text-accent{% else %}text-primary{% endif %}" style="font-weight: 600;">
                                                 {{ ts.available }} {% blocktranslate count counter=ts.available %}spot left{% plural %}spots left{% endblocktranslate %}

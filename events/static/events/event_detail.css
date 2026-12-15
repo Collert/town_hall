@@ -739,6 +739,35 @@ dialog.modal-dialog::backdrop {
     font-weight: 800;
 }
 
+/* Needed spots are taken, extra (backup) spots are still open. */
+.timeslot-backup {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.timeslot-backup-title {
+    font-weight: 600;
+    color: var(--color-success);
+}
+
+.timeslot-backup-note {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.badge-backup {
+    background: rgba(from var(--color-success) r g b / 0.15);
+    color: var(--color-success);
+    padding: 0.25rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
 .timeslot-radio-indicator {
     width: 1.5rem;
     height: 1.5rem;

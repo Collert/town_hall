@@ -28,7 +28,7 @@
             {% if live_events %}<span class="c-badge c-badge-danger c-badge-live">{% trans "Live now" %}</span>{% endif %}
         </div>
         {% for event in live_events %}
-        {% with required=event.total_required signed=event.total_signed_up %}
+        {% with required=event.total_required signed=event.total_filled extra=event.total_extra %}
         <article class="live-card">
             <div class="live-card-image">
                 {% if event.image %}<img src="{{ event.image.url }}" alt="">{% else %}<span class="material-symbols-outlined">celebration</span>{% endif %}
@@ -45,7 +45,7 @@
                     <span>{% blocktrans with pct=event.staffing_progress %}{{ pct }}% Staffed{% endblocktrans %}</span>
                 </div>
                 <div class="c-progress"><span style="width: {{ event.staffing_progress }}%"></span></div>
-                <p class="c-muted live-card-note">{% blocktrans %}{{ signed }} of {{ required }} volunteer slots filled{% endblocktrans %}</p>
+                <p class="c-muted live-card-note">{% blocktrans %}{{ signed }} of {{ required }} volunteer slots filled{% endblocktrans %}{% if extra %} &middot; {% blocktrans count counter=extra %}+{{ counter }} extra{% plural %}+{{ counter }} extra{% endblocktrans %}{% endif %}</p>
                 <div class="live-card-actions">
                     <a href="{% url 'console_event_monitor' event.pk %}" class="c-btn c-btn-dark c-btn-lg">{% trans "Go to Live Feed" %}</a>
                     <a href="{% url 'console_event_roles' event.pk %}" class="c-btn" aria-label="{% trans 'Manage event' %}"><span class="material-symbols-outlined">more_horiz</span></a>

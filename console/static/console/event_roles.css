@@ -65,6 +65,19 @@
     color: var(--color-text-primary);
 }
 
+/* Sign-ups beyond the needed count (backups / extra hands). */
+.role-slot-extra,
+.role-card-extra {
+    margin-left: 0.25rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.slot-qty-help {
+    flex-basis: 100%;
+    margin: 0.5rem 0 0;
+}
+
 .role-slot-private {
     color: var(--color-text-tertiary);
 }

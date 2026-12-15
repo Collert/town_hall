@@ -92,9 +92,10 @@ def event_detail(request, event_id):
     seen_roles = {}
     for slot in all_role_slots:
         signed_up = slot.user_signed_up(user) if user.is_authenticated else False
-        # Shifts that are over count as closed: no spots, nothing to select.
-        spots = 0 if slot.has_ended else slot.available_slots()
-        closed = slot.has_ended or slot.is_fully_staffed()
+        # Shifts that are over count as closed: no spots, nothing to select. Spots count
+        # needed and extra places together; a slot closes once both are taken.
+        spots = 0 if slot.has_ended else slot.overstaffing_slots_left()
+        closed = slot.has_ended or slot.is_at_capacity()
         if slot.role_id not in seen_roles:
             seen_roles[slot.role_id] = slot
             slot.user_signed_up_any = signed_up
@@ -144,7 +145,8 @@ def event_detail(request, event_id):
     user_windows = list(EventRoleSlot.objects.filter(signups=user).values_list('start_time', 'end_time')) if user.is_authenticated else []
     for s in all_role_slots:
         s.user_signed_up_here = s.user_signed_up(user) if user.is_authenticated else False
-        s.is_full = s.is_fully_staffed()
+        s.is_full = s.is_at_capacity()
+        s.needs_met = s.is_fully_staffed()
         s.ended = s.has_ended
         s.conflict = not s.user_signed_up_here and any(s.start_time < end and s.end_time > start for start, end in user_windows)
         s.open_to_user = not (s.user_signed_up_here or s.ended or s.is_full or s.conflict)
@@ -159,8 +161,9 @@ def event_detail(request, event_id):
             'start_time': s.start_time,
             'end_time': s.end_time,
             'when': slot_when(s.start_time, s.end_time, event.start_date),
-            'available': s.available_slots(),
+            'available': s.overstaffing_slots_left(),
             'is_full': s.is_full,
+            'needs_met': s.needs_met,
             'ended': s.ended,
             'is_selected': selected is not None and s.pk == selected.pk,
             'area': s.area.name if event.chain_of_command and s.area_id else '',
@@ -306,7 +309,7 @@ def role_slot_signup(request, slot_id):
         messages.error(request, _("You don't have the verified certificates %(role)s requires yet.") % {'role': slot.role.name})
         return redirect('opportunity_detail', event_id=event_id)
 
-    if slot.is_fully_staffed():
+    if slot.is_at_capacity():
         messages.error(request, _('Sorry, this slot just filled up!'))
         return redirect('opportunity_detail', event_id=event_id)
 
@@ -314,13 +317,18 @@ def role_slot_signup(request, slot_id):
         messages.error(request, _('You have other commitments that conflict with this slot.'))
         return redirect('opportunity_detail', event_id=event_id)
 
+    as_backup = slot.is_fully_staffed()
     slot.add_signup(request.user)
     if invite:
         invite.accepted = True
         invite.save(update_fields=['accepted'])
     _confirm_signup(request, slot)
-    messages.success(request, _('Successfully signed up for %(role)s at %(event)s!') % {
-        'role': slot.role.name, 'event': slot.event.title})
+    if as_backup:
+        messages.success(request, _("You're signed up for %(role)s at %(event)s as extra help. Thanks for backing up the team!") % {
+            'role': slot.role.name, 'event': slot.event.title})
+    else:
+        messages.success(request, _('Successfully signed up for %(role)s at %(event)s!') % {
+            'role': slot.role.name, 'event': slot.event.title})
     return redirect('opportunity_detail', event_id=event_id)
 
 
