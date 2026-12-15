@@ -331,6 +331,9 @@ def quiz_results(request, module_id, quiz_id):
         next_quiz = quizzes_list[current_index + 1]
 
     can_complete = results_data['passed'] and module.validate_completion_for_user(request.user)
+    # Everything is done but the module isn't counted yet: warn before they leave.
+    needs_completion = can_complete and not TrainingModuleCompletion.objects.filter(
+        training_module=module, user=request.user).exists()
 
     context = {
         **sidebar,
@@ -343,6 +346,7 @@ def quiz_results(request, module_id, quiz_id):
         'passed': results_data['passed'],
         'next_quiz': next_quiz,
         'can_complete': can_complete,
+        'needs_completion': needs_completion,
     }
     return render(request, 'education/quiz_results.html', context)
 
