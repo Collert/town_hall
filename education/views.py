@@ -159,6 +159,17 @@ def lesson_detail(request, module_id, lesson_id):
             if user in q.completed_by.all():
                 completed_count += 1
 
+    # On the module's last unit, warn before leaving once everything is done but
+    # "Complete Module" hasn't been pressed: now, or once this lesson gets marked.
+    completion_guard = ''
+    if user.is_authenticated and not next_lesson and not next_quiz and not \
+            TrainingModuleCompletion.objects.filter(training_module=module, user=user).exists():
+        remaining = len(lessons_list) + len(quizzes) - completed_count
+        if remaining == 0:
+            completion_guard = 'armed'
+        elif remaining == 1 and not lesson_already_completed:
+            completion_guard = 'after-lesson'
+
     context = {
         **sidebar,
         'lesson': lesson,
@@ -168,6 +179,7 @@ def lesson_detail(request, module_id, lesson_id):
         'next_quiz': next_quiz,
         'completed_count': completed_count,
         'lesson_already_completed': lesson_already_completed,
+        'completion_guard': completion_guard,
     }
     return render(request, 'education/lesson_detail.html', context)
 

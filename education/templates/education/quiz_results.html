@@ -81,7 +81,7 @@
 <!-- Action Buttons -->
 <div class="results-actions">
     {% if passed and can_complete %}
-    <form method="post" action="{% url 'complete_module' module_id=module.id %}" id="complete-module-form">
+    <form method="post" action="{% url 'complete_module' module_id=module.id %}"{% if needs_completion %}{% include 'education/partials/complete_module_guard.html' with guard='armed' %}{% endif %}>
         {% csrf_token %}
         <button type="submit" class="results-btn primary" id="complete-module-btn">
             <span>{% trans "Complete Module" %}</span>
@@ -103,49 +103,7 @@
         <span>{% trans "Retake Quiz" %}</span>
     </a>
 </div>
-{% if needs_completion %}
-{% trans "You haven't finished yet! Press the Complete Module button to get credit for this module." as leave_warning %}
-{% trans "Press OK to go to the button, or Cancel to leave anyway." as leave_hint %}
-<script>
-    // 100% progress isn't a completion until "Complete Module" is pressed: warn before leaving.
-    (function () {
-        var form = document.getElementById('complete-module-form');
-        var button = document.getElementById('complete-module-btn');
-        var message = '{{ leave_warning|escapejs }}';
-        var leaving = false;
-
-        function showButton() {
-            button.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            button.classList.remove('highlight');
-            void button.offsetWidth; // restart the animation
-            button.classList.add('highlight');
-            button.focus({ preventScroll: true });
-        }
-
-        form.addEventListener('submit', function () { leaving = true; });
-
-        document.addEventListener('click', function (e) {
-            var link = e.target.closest('a[href]');
-            if (!link || leaving || e.defaultPrevented || link.target === '_blank' ||
-                e.ctrlKey || e.metaKey || e.shiftKey || link.getAttribute('href').charAt(0) === '#') return;
-            if (confirm(message + '\n\n' + '{{ leave_hint|escapejs }}')) {
-                e.preventDefault();
-                showButton();
-            } else {
-                leaving = true;
-            }
-        });
-
-        // Closing the tab, Back, etc. (browsers show their own generic text here).
-        window.addEventListener('beforeunload', function (e) {
-            if (leaving) return;
-            e.preventDefault();
-            e.returnValue = message;
-            setTimeout(showButton, 0);
-        });
-    })();
-</script>
-{% endif %}
+{% if needs_completion %}<script src="{% static 'education/complete_module_guard.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block module_units %}

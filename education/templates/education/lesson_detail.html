@@ -80,9 +80,9 @@
         </div>
     </a>
     {% else %}
-    <form method="post" action="{% url 'complete_module' module_id=module.id %}">
+    <form method="post" action="{% url 'complete_module' module_id=module.id %}"{% include 'education/partials/complete_module_guard.html' with guard=completion_guard %}>
         {% csrf_token %}
-        <button type="submit" class="next-unit-card next-unit-complete">
+        <button type="submit" class="next-unit-card next-unit-complete" id="complete-module-btn">
             <div class="next-unit-decoration"></div>
             <div class="next-unit-content">
                 <div class="next-unit-label-row">
@@ -95,6 +95,7 @@
     </form>
     {% endif %}
 </section>
+{% if completion_guard %}<script src="{% static 'education/complete_module_guard.js' %}" defer></script>{% endif %}
 {% if request.user.is_authenticated and not lesson_already_completed and lesson.video_url %}
 <script>
     // Tell HTMX when the YouTube video finishes (IFrame API).
