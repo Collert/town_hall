@@ -624,9 +624,9 @@ def post_office_announcements(request):
     site.post_office_announcement_lists = list(dict.fromkeys(chosen))
     site.save()
     if chosen:
-        messages.success(request, _('Event announcements will go to the lists you ticked.'))
+        messages.success(request, _('Event announcements will go to Town Hall users and the lists you ticked.'))
     else:
-        messages.info(request, _('No list ticked: event announcements are not sent through Post Office.'))
+        messages.info(request, _('No list ticked: event announcements go to Town Hall users only.'))
     return back
 
 
