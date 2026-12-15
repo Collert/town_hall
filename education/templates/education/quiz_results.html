@@ -81,9 +81,9 @@
 <!-- Action Buttons -->
 <div class="results-actions">
     {% if passed and can_complete %}
-    <form method="post" action="{% url 'complete_module' module_id=module.id %}">
+    <form method="post" action="{% url 'complete_module' module_id=module.id %}"{% if needs_completion %}{% include 'education/partials/complete_module_guard.html' with guard='armed' %}{% endif %}>
         {% csrf_token %}
-        <button type="submit" class="results-btn primary">
+        <button type="submit" class="results-btn primary" id="complete-module-btn">
             <span>{% trans "Complete Module" %}</span>
             <span class="material-symbols-outlined">arrow_forward</span>
         </button>
@@ -103,6 +103,7 @@
         <span>{% trans "Retake Quiz" %}</span>
     </a>
 </div>
+{% if needs_completion %}<script src="{% static 'education/complete_module_guard.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block module_units %}

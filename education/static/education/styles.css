@@ -201,3 +201,13 @@
 .card-image {
     view-transition-name: card-image;
 }
+/* "Complete Module" nudge when leaving with 100% progress (complete_module_guard.js) */
+.complete-highlight {
+    animation: complete-pulse 1.2s ease-out 3;
+}
+
+@keyframes complete-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary-vivid) 60%, transparent); transform: scale(1); }
+    40% { transform: scale(1.04); }
+    100% { box-shadow: 0 0 0 1rem color-mix(in srgb, var(--color-primary-vivid) 0%, transparent); transform: scale(1); }
+}
