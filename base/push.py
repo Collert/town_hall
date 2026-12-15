@@ -88,8 +88,8 @@ CATEGORIES = [
     Category('certificate_rejected', 'assignment_return', _('Certificate rejected'),
              _('Staff send a certificate back for another upload.'), _('The volunteer'),
              _('Your certificate needs another look'), '%(certificate)s'),
-    Category('campaign', 'outgoing_mail', _('listmonk campaigns'),
-             _('Plain-text campaigns sent from listmonk with the Town Hall messenger.'),
+    Category('campaign', 'outgoing_mail', _('Campaigns'),
+             _('Campaigns sent with push from Post Office, or plain-text campaigns from listmonk with the Town Hall messenger.'),
              _("Subscribers of the campaign's lists who turned notifications on")),
 ]
 

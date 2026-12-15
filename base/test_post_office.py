@@ -264,6 +264,10 @@ class FakePostOffice:
             raise self.fail.pop(0)
         if method == 'PUT' and url.endswith('/templates'):
             return {'created': len(payload['templates']), 'updated': 0, 'kept': 0}
+        if method == 'PUT' and '/push-apps/' in url and '/members/' not in url:
+            return {'audience': 'notifications', 'label': payload['label'], 'secret': 's' * 43, 'list': 'holy-parish-notifications'}
+        if method == 'PUT' and '/push-apps/' in url:
+            return {'person': 'p_1', 'audience': 'notifications', 'external_id': url.rsplit('/', 1)[1], 'push': 'on'}
         if method == 'PUT' and '/members/' in url:
             return {'person': 'p_1', 'list': url.split('/lists/')[1].split('/')[0], 'external_id': url.rsplit('/', 1)[1],
                     'channels': {'email': 'on'}}
@@ -879,3 +883,49 @@ class EmailPreferencesTests(PostOfficeConnectedCase):
         response = self.client.get(reverse('email_preferences'))
         self.assertEqual(response['Location'], reverse('edit_profile'))
         self.assertEqual(self.fake.of('GET', '/preferences-link'), [])
+
+
+class PushTests(PostOfficeConnectedCase):
+    """Town Hall's Notifications channel in Post Office: set up once, members follow devices, signed deliveries."""
+
+    def add_device(self, user, n=1):
+        from base.models import PushSubscription
+        return PushSubscription.objects.create(user=user, endpoint=f'https://push.example/{n}', p256dh='k', auth='a')
+
+    def test_a_device_makes_its_owner_a_member_and_removing_it_takes_them_off(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            device = self.add_device(self.volunteer)
+        (_m, url, _k, body), = self.fake.of('PUT', '/push-apps/notifications')
+        self.assertEqual((body['label'], body['endpoint']), ('Notifications', '/post-office/v1/push'))
+        self.assertEqual(crypto.decrypt(PostOfficeConnection.objects.get().push_secret_encrypted), 's' * 43)
+        self.assertEqual(len(self.fake.of('PUT', f'/push-apps/notifications/members/user_{self.volunteer.pk}')), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            device.delete()
+        self.assertEqual(len(self.fake.of('DELETE', f'/push-apps/notifications/members/user_{self.volunteer.pk}')), 1)
+        self.assertEqual(len(self.fake.of('PUT', '/push-apps/notifications')), 1)  # set up once per connection
+
+    def post(self, body, secret='s' * 43):
+        import hashlib
+        import hmac
+        raw = json.dumps(body).encode()
+        signature = 'sha256=' + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+        return self.client.post('/post-office/v1/push', raw, content_type='application/json',
+                                HTTP_X_POSTOFFICE_SIGNATURE=signature)
+
+    def test_a_signed_batch_goes_to_each_persons_devices(self):
+        self.assertEqual(self.post({'audience': 'notifications', 'messages': []}).status_code, 403)  # not set up yet
+        PostOfficeConnection.objects.update(push_secret_encrypted=crypto.encrypt('s' * 43))
+        device = self.add_device(self.volunteer)
+        body = {'audience': 'notifications', 'idempotency_key': 'cmp_3:push:1', 'messages': [
+            {'external_id': f'user_{self.volunteer.pk}', 'title': 'Holy Parish', 'body': 'Food drive Saturday', 'url': ''},
+            {'external_id': f'user_{self.staff.pk}', 'title': 'Holy Parish', 'body': 'Food drive Saturday', 'url': ''},
+        ]}
+        sent = []
+        with mock.patch('base.push.send', lambda sub, note: sent.append((sub.pk, note)) or True):
+            response = self.post(body)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'accepted': [f'user_{self.volunteer.pk}'], 'rejected': [f'user_{self.staff.pk}']})
+            self.assertEqual(sent, [(device.pk, {'title': 'Holy Parish', 'body': 'Food drive Saturday', 'url': '/'})])
+            self.assertEqual(self.post(body).json()['accepted'], [f'user_{self.volunteer.pk}'])  # a retry
+            self.assertEqual(len(sent), 1)
+        self.assertEqual(self.post(body, secret='wrong').status_code, 401)

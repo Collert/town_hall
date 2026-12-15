@@ -44,6 +44,7 @@ urlpatterns = [
     path('.well-known/post-office', post_office.discovery, name='post_office_discovery'),
     path('post-office/authorize', post_office.authorize, name='post_office_authorize'),
     path('post-office/v1/token', post_office.token, name='post_office_token'),
+    path('post-office/v1/push', post_office.push_receive, name='post_office_push'),
 ]
 
 # URLs that should be prefixed with language code

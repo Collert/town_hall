@@ -771,6 +771,8 @@ class PostOfficeConnection(models.Model):
     post_office_url = ServiceURLField(max_length=500, help_text="Post Office's address")
     api_url = ServiceURLField(max_length=500)
     api_key_encrypted = models.TextField()
+    # The secret Post Office signs push deliveries with (base/post_office.py push_receive), encrypted.
+    push_secret_encrypted = models.TextField(blank=True, default='')
     connected_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     connected_at = models.DateTimeField(auto_now_add=True)
 
@@ -781,3 +783,11 @@ class PostOfficeConnection(models.Model):
     def api_key(self):
         from base import crypto
         return crypto.decrypt(self.api_key_encrypted)
+
+
+@receiver(post_save, sender=PushSubscription)
+@receiver(post_delete, sender=PushSubscription)
+def push_device_changed(sender, instance, **kwargs):
+    """A device was added or removed: Post Office learns whether its owner still takes notifications."""
+    from . import post_office
+    post_office.queue_push(instance.user_id)

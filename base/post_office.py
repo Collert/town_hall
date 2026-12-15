@@ -498,6 +498,7 @@ def sync_user(user, creds=None):
         return
     ensure_users_list(creds)
     _http('PUT', _endpoint(creds, f'lists/{USERS_LIST}/members/{external_id(user)}'), creds['api_key'], member(user))
+    sync_push(user.pk, creds)
 
 
 def sync_all(creds=None):
@@ -526,6 +527,7 @@ def after_connect():
     every person with an account."""
     creds = _require()
     register_templates(creds)
+    register_push(creds)
     return sync_all(creds)
 
 
@@ -581,6 +583,116 @@ def _sync_by_pk(user_pk):
         remove_member(user_pk)
     else:
         sync_user(user)
+
+
+# ---------------------------------------------------------------------------
+# Push notifications (§4): one channel, "Notifications"; Post Office never talks to phones
+# ---------------------------------------------------------------------------
+
+PUSH_AUDIENCE = 'notifications'
+PUSH_ENDPOINT = '/post-office/v1/push'
+PUSH_SEEN_KEY = 'post_office:push:{}'  # a batch already taken, its answer (two days)
+
+
+def register_push(creds=None):
+    """Set up Town Hall's push channel in Post Office (``PUT push-apps/notifications``) once per
+    connection and keep the secret it signs deliveries with."""
+    creds = creds or _require()
+    conn = connection()
+    if conn is None or conn.push_secret_encrypted:
+        return
+    with translation.override(settings.LANGUAGE_CODE):
+        label = str(_('Notifications'))
+    answer = _http('PUT', _endpoint(creds, f'push-apps/{PUSH_AUDIENCE}'), creds['api_key'],
+                   {'label': label, 'endpoint': PUSH_ENDPOINT})
+    secret = str((answer or {}).get('secret') or '')
+    if secret:
+        from . import crypto
+        PostOfficeConnection.objects.filter(pk=conn.pk).update(push_secret_encrypted=crypto.encrypt(secret))
+
+
+def sync_push(user_pk, creds=None):
+    """Tell Post Office whether this person has notifications on (any device of theirs)."""
+    from django.contrib.auth.models import User
+
+    from .models import PushSubscription
+
+    creds = creds or _require()
+    register_push(creds)
+    user = User.objects.select_related('profile').filter(pk=user_pk).first()
+    path = _endpoint(creds, f'push-apps/{PUSH_AUDIENCE}/members/{external_id(user_pk)}')
+    if user is not None and user.is_active and user.email and PushSubscription.objects.filter(user=user).exists():
+        _http('PUT', path, creds['api_key'], member(user))
+    else:
+        _http('DELETE', path, creds['api_key'])
+
+
+def queue_push(user_pk):
+    if user_pk and is_connected():
+        run_in_background(_l('Updating a person'), sync_push, user_pk)
+
+
+def _push_secret():
+    from . import crypto
+    conn = connection()
+    return crypto.decrypt(conn.push_secret_encrypted) if conn and conn.push_secret_encrypted else ''
+
+
+@csrf_exempt
+def push_receive(request):
+    """``POST /post-office/v1/push``: a signed batch of notifications from a Post Office campaign.
+    Each goes to that person's devices; answers who Town Hall took and who it couldn't serve."""
+    import hashlib
+    import hmac
+
+    from . import push
+    from .models import PushSubscription
+
+    if request.method != 'POST':
+        return _error('invalid_request', 'Use POST.', 405)
+    secret = _push_secret()
+    if not secret:
+        return _error('not_set_up', "Push isn't set up with Post Office.", 403)
+    expected = 'sha256=' + hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, request.headers.get('X-PostOffice-Signature', '')):
+        return _error('bad_signature', "The signature doesn't match.", 401)
+    try:
+        body = json.loads(request.body)
+        messages = body.get('messages') or []
+        key = str(body.get('idempotency_key') or '')[:200]
+    except (ValueError, AttributeError, UnicodeDecodeError):
+        return _error('invalid_request', 'The body must be JSON.')
+    if not isinstance(messages, list) or body.get('audience') != PUSH_AUDIENCE:
+        return _error('invalid_request', 'Unknown audience or no messages list.')
+    if key:
+        seen = cache.get(PUSH_SEEN_KEY.format(key))
+        if seen is not None:
+            return JsonResponse(seen)  # the same batch again: nobody is notified twice
+    accepted, rejected, jobs = [], [], []
+    on = push.is_on('campaign')
+    for item in messages[:500]:
+        ident = str(item.get('external_id') or '') if isinstance(item, dict) else ''
+        prefix, _sep, pk = ident.partition('_')
+        devices = list(PushSubscription.objects.filter(user_id=int(pk), user__is_active=True)) \
+            if on and prefix == 'user' and pk.isdigit() else []
+        if not devices:
+            rejected.append(ident)
+            continue
+        accepted.append(ident)
+        note = {'title': str(item.get('title') or '')[:push.TITLE_MAX], 'body': str(item.get('body') or '')[:push.BODY_MAX],
+                'url': str(item.get('url') or '') or '/'}
+        jobs.append((devices, note))
+    answer = {'accepted': accepted, 'rejected': rejected}
+    if key:
+        cache.set(PUSH_SEEN_KEY.format(key), answer, 2 * 24 * 3600)
+
+    def deliver_all():
+        for devices, note in jobs:
+            for device in devices:
+                push.send(device, note)
+    if jobs:
+        threading.Thread(target=deliver_all, daemon=True).start()
+    return JsonResponse(answer)
 
 
 # ---------------------------------------------------------------------------
