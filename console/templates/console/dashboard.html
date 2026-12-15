@@ -62,7 +62,7 @@
 
         <div class="c-stack">
             {% for event in upcoming_events %}
-            {% with required=event.total_required signed=event.total_signed_up %}
+            {% with required=event.total_required signed=event.total_filled extra=event.total_extra %}
             <a href="{% url 'console_event_roles' event.pk %}" class="dash-event">
                 <div class="dash-event-image">
                     {% if event.image %}<img src="{{ event.image.url }}" alt="">{% else %}<span class="material-symbols-outlined">event</span>{% endif %}
@@ -79,7 +79,7 @@
                     </div>
                     <div class="c-progress-head">
                         <span>{% trans "Staffing Progress" %}</span>
-                        <span class="accent">{% blocktrans %}{{ signed }}/{{ required }} spots filled{% endblocktrans %}</span>
+                        <span class="accent">{% blocktrans %}{{ signed }}/{{ required }} spots filled{% endblocktrans %}{% if extra %} {% blocktrans count counter=extra %}+{{ counter }} extra{% plural %}+{{ counter }} extra{% endblocktrans %}{% endif %}</span>
                     </div>
                     <div class="c-progress accent"><span style="width: {{ event.staffing_progress }}%"></span></div>
                 </div>

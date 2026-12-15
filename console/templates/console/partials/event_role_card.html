@@ -13,7 +13,7 @@
             <div class="slot-chip-main">
                 <span class="material-symbols-outlined">schedule</span>
                 <span class="role-slot-time">{{ slot.start_time|date:"M j" }}, {{ slot.start_time|time }}&ndash;{{ slot.end_time|time }}</span>
-                <span class="role-slot-count">{{ slot.signup_count }}/{{ slot.required_qty }}</span>
+                <span class="role-slot-count" title="{% blocktrans with r=slot.required_qty n=slot.allowed_overstaffing_qty %}{{ r }} needed, up to {{ n }} extra{% endblocktrans %}">{% if slot.extra_count %}{{ slot.required_qty }}/{{ slot.required_qty }}<span class="role-slot-extra">+{{ slot.extra_count }}</span>{% else %}{{ slot.signup_count }}/{{ slot.required_qty }}{% endif %}</span>
                 {% if not slot.is_public %}<span class="material-symbols-outlined role-slot-private" title="{% trans 'Invite only' %}">lock</span>{% endif %}
                 <button type="button" class="c-icon-btn" aria-label="{% trans 'Edit time slot' %}" title="{% trans 'Edit time slot' %}"
                         hx-get="{% url 'console_slot_edit' event.pk slot.pk %}" hx-target="#dialog-slot">
@@ -50,7 +50,7 @@
     <div class="role-card-foot">
         <div class="role-card-progress">
             <div class="c-progress-head">
-                <span>{% blocktrans with f=entry.filled r=entry.required %}{{ f }}/{{ r }} filled{% endblocktrans %}</span>
+                <span>{% blocktrans with f=entry.filled r=entry.required %}{{ f }}/{{ r }} filled{% endblocktrans %}{% if entry.extra %} <span class="role-card-extra">{% blocktrans count counter=entry.extra %}+{{ counter }} extra{% plural %}+{{ counter }} extra{% endblocktrans %}</span>{% endif %}</span>
                 <span class="role-status role-status-{{ entry.status }}">
                     {% if entry.status == 'filled' %}{% trans "Filled" %}{% elif entry.status == 'critical' %}{% trans "Critical" %}{% else %}{% trans "Understaffed" %}{% endif %}
                 </span>

@@ -149,7 +149,7 @@ def _roles_context(event, user):
     _decorate_slots(event, slots, now)
     staffing = role_staffing(event, slots)
     required = sum(r['required'] for r in staffing)
-    filled = sum(min(r['filled'], r['required']) for r in staffing)
+    filled = sum(r['filled'] for r in staffing)
     critical = [r for r in staffing if r['status'] == 'critical']
 
     areas, unassigned = [], []

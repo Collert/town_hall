@@ -122,17 +122,31 @@ class Event(models.Model):
         return directions_url(self.latitude, self.longitude, self.address)
 
     def staffing_progress(self):
-        """Calculate staffing progress as a percentage."""
+        """How much of the needed headcount is covered, as a percentage. Extra sign-ups
+        beyond a slot's needed count don't push it further."""
         total_required = self.total_required()
         if total_required == 0:
             return 100
-        return min(100, int((self.total_signed_up() / total_required) * 100))
+        return min(100, int((self.total_filled() / total_required) * 100))
 
     def total_required(self):
         return self.role_slots.aggregate(total=models.Sum('required_qty'))['total'] or 0
 
     def total_signed_up(self):
+        """Everyone signed up, extras included."""
         return EventRoleSlot.signups.through.objects.filter(eventroleslot__event=self).count()
+
+    def _fill_counts(self):
+        rows = self.role_slots.annotate(n=models.Count('signups')).values_list('n', 'required_qty')
+        return [(min(n, req), max(0, n - req)) for n, req in rows]
+
+    def total_filled(self):
+        """Sign-ups that count toward the needed headcount (at most `required_qty` per slot)."""
+        return sum(filled for filled, _ in self._fill_counts())
+
+    def total_extra(self):
+        """Sign-ups beyond each slot's needed headcount (backups and extra hands)."""
+        return sum(extra for _, extra in self._fill_counts())
 
     def volunteers(self):
         from django.contrib.auth import get_user_model
@@ -291,9 +305,21 @@ class EventRoleSlot(models.Model):
         """The shift is over, so nobody can sign up for it any more."""
         return self.end_time <= timezone.now()
 
+    # `required_qty` is the fewest people the station can run with; `allowed_overstaffing_qty`
+    # is how many more can fit (backups and extra hands). Volunteers can sign up until both
+    # are taken, but staffing health only counts the needed ones.
+    @property
+    def capacity(self):
+        return self.required_qty + self.allowed_overstaffing_qty
+
     def is_fully_staffed(self):
+        """The needed headcount is covered (extras may still sign up)."""
         return self.signups.count() >= self.required_qty
-    
+
+    def is_at_capacity(self):
+        """Needed and extra spots are all taken: nobody else can sign up."""
+        return self.signups.count() >= self.capacity
+
     def is_overstaffed(self):
         return self.signups.count() > (self.required_qty + self.allowed_overstaffing_qty)
 
