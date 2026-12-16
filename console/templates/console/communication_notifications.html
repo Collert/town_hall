@@ -26,8 +26,6 @@
         <button type="submit" class="c-btn c-btn-primary c-btn-lg"><span class="material-symbols-outlined">save</span>{% trans "Save Changes" %}</button>
     </header>
 
-    {% include 'console/partials/communication_tabs.html' %}
-
     {% if task %}
     {% include 'console/partials/listmonk_task.html' %}
     {% elif task_error %}

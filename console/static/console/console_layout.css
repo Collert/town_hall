@@ -6,134 +6,337 @@
 
 body.console {
     font-family: 'Inter', sans-serif;
-    display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
     min-height: 100vh;
-    /* Paint the sidebar column the full page height, below the sticky sidebar too. */
-    background: linear-gradient(to right, var(--color-bg-secondary) 16rem, var(--color-bg-primary) 16rem);
+    padding: 1rem;
+    background: var(--color-bg-primary);
 }
 
 body.console ol {
     list-style: none;
 }
 
-/* ---------- Sidebar ---------- */
-.console-sidebar {
+/* ---------- Rail (Hamlet admin rail: Pavilion's AdminRail, in Town Hall's colours) ---------- */
+/* A floating card in the theme's primary colour. The page scrolls; the rail stays put beside it. */
+.rail {
+    --rail-ink: rgba(from var(--color-primary-contrast) r g b / 0.68);
+    --rail-hover: rgba(from var(--color-primary-contrast) r g b / 0.08);
+    --rail-mark: var(--color-accent);
     position: sticky;
-    top: 0;
-    height: 100vh;
+    top: 1rem;
+    width: 18rem;
+    height: calc(100dvh - 2rem);
+    flex: none;
     display: flex;
     flex-direction: column;
-    background: var(--color-bg-secondary);
-    padding: 2rem 0 1.5rem;
-    /* Only the page list scrolls (.console-nav); the brand and the footer links stay in view. */
+    padding: 1.5rem 1.125rem 1.125rem;
+    border-radius: 1.75rem;
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+    box-shadow: 0 12px 32px rgba(from var(--color-primary) r g b / 0.22);
     overflow: hidden;
     z-index: 60;
 }
 
-.console-brand {
+.rail :focus-visible {
+    outline: 3px solid var(--color-accent-light);
+    outline-offset: 2px;
+}
+
+.rail-blob {
+    position: absolute;
+    right: -130px;
+    bottom: -140px;
+    fill: var(--color-primary-light);
+    opacity: 0.35;
+    pointer-events: none;
+    animation: rail-drift 10s ease-in-out infinite;
+}
+
+@keyframes rail-drift {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(-14px, -18px); }
+}
+
+.rail-brand {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    flex-shrink: 0;
-    padding: 0 1.5rem 2.5rem;
+    padding: 0 0.375rem;
+    flex: none;
 }
 
-.console-brand-mark {
-    width: 2.5rem;
-    height: 2.5rem;
+.rail-logo {
+    width: 2.75rem;
+    height: 2.75rem;
     border-radius: 1rem;
-    background: var(--color-primary);
-    color: var(--color-primary-light);
+    background: var(--color-primary-contrast);
     display: grid;
     place-items: center;
-    flex-shrink: 0;
+    flex: none;
     overflow: hidden;
 }
 
-.console-brand-mark img {
+.rail-logo img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: var(--color-surface);
 }
 
-.console-brand-text {
+.rail-brand-text {
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    min-width: 0;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
 }
 
-.console-brand-text strong {
+.rail-org {
     font-family: 'Manrope', sans-serif;
     font-weight: 800;
-    color: var(--color-text-primary);
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
 }
 
-.console-brand-text small {
-    font-size: 0.625rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    color: rgba(from var(--color-text-secondary) r g b / 0.75);
+.rail-sub {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--rail-ink);
 }
 
-.console-nav {
+.rail-nav {
+    position: relative;
+    margin: 1.375rem 0 0.875rem;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    flex: 1 1 auto;
+    gap: 0.375rem;
+    flex: 1;
     min-height: 0;
-    padding-left: 1rem;
     overflow-y: auto;
-    /* The active link's translateX nudge would otherwise add a horizontal scrollbar. */
-    overflow-x: hidden;
+    scrollbar-width: none;
 }
 
-/* Flex items shrink by default, which would squash the links instead of scrolling them. */
-.console-nav > * {
-    flex-shrink: 0;
+.rail-group {
+    flex: none;
 }
 
-.console-nav-link {
+.rail-head {
+    height: 3rem;
+    padding: 0 0.875rem;
+    border-radius: 1rem;
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: 9999px 0 0 9999px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: rgba(from var(--color-text-secondary) r g b / 0.85);
-    transition: background-color 200ms ease, color 200ms ease, transform 200ms ease;
+    font-family: 'Manrope', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 800;
+    color: rgba(from var(--color-primary-contrast) r g b / 0.82);
+    transition: background-color 200ms ease, color 200ms ease;
 }
 
-.console-nav-link:hover {
-    background: rgba(from var(--color-bg-primary) r g b / 0.5);
-    color: var(--color-text-primary);
+.rail-head:hover {
+    background: var(--rail-hover);
+    color: var(--color-primary-contrast);
 }
 
-.console-nav-link.active {
-    background: var(--color-bg-primary);
-    color: var(--color-accent);
-    transform: translateX(0.25rem);
+.rail-group.open .rail-head {
+    color: var(--color-primary-contrast);
+    background: rgba(from var(--color-primary-contrast) r g b / 0.06);
 }
 
-.console-nav-link.active .material-symbols-outlined {
+/* A one-page section is the page itself: it gets the current-page look. */
+.rail-group.single.open .rail-head {
+    background: rgba(from var(--color-primary-contrast) r g b / 0.14);
+}
+
+.rail-group.open .rail-head > .material-symbols-outlined:first-child {
     font-variation-settings: 'FILL' 1;
 }
 
-.console-nav-badge {
-    margin-left: auto;
-    min-width: 1.5rem;
-    padding: 0.05rem 0.45rem;
+.rail-label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rail-short {
+    display: none;
+}
+
+.rail-chevron {
+    font-size: 1.125rem;
+    opacity: 0.7;
+    transform: rotate(-90deg);
+    transition: transform 200ms ease;
+}
+
+.rail-group.open .rail-chevron {
+    transform: none;
+}
+
+.rail-items {
+    position: relative;
+    margin: 0.25rem 0 0.25rem 1.5625rem;
+    padding-left: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+/* The guide line under the open section's pages (a 12% tint, not a border) */
+.rail-items::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.375rem;
+    bottom: 0.375rem;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(from var(--color-primary-contrast) r g b / 0.12);
+}
+
+.rail-item {
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--rail-ink);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.rail-item:hover {
+    background: var(--rail-hover);
+    color: var(--color-primary-contrast);
+}
+
+.rail-item[aria-current="page"] {
+    background: rgba(from var(--color-primary-contrast) r g b / 0.14);
+    color: var(--color-primary-contrast);
+    font-weight: 700;
+}
+
+.rail-mark {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    flex: none;
+}
+
+.rail-item[aria-current="page"] .rail-mark {
+    background: var(--rail-mark);
+}
+
+.rail-badge {
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.375rem;
     border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    font-size: 0.6875rem;
+    font-weight: 800;
     background: var(--color-accent);
     color: var(--color-accent-contrast);
-    font-size: 0.6875rem;
+}
+
+.rail-cta {
+    position: relative;
+    flex: none;
+    height: 3rem;
+    margin-bottom: 0.625rem;
+    border-radius: 1.125rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: 'Manrope', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-light));
+    color: var(--color-accent-contrast);
+    box-shadow: 0 10px 24px rgba(from var(--color-accent) r g b / 0.3);
+    transition: transform 140ms ease, filter 200ms ease;
+}
+
+.rail-cta:hover {
+    filter: brightness(1.06);
+}
+
+.rail-cta:active {
+    transform: scale(0.97);
+}
+
+.rail-me {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 1.25rem;
+    background: rgba(from var(--color-primary-contrast) r g b / 0.08);
+    transition: background-color 200ms ease;
+}
+
+.rail-me:hover {
+    background: rgba(from var(--color-primary-contrast) r g b / 0.13);
+}
+
+.rail-me-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.rail-me-name {
+    font-size: 0.9375rem;
     font-weight: 700;
-    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rail-me-role {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rail-ink);
+}
+
+.rail-foot {
+    position: relative;
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.rail-tool {
+    height: 2.75rem;
+    border-radius: 1rem;
+    display: grid;
+    place-items: center;
+    background: rgba(from var(--color-primary-contrast) r g b / 0.08);
+    color: var(--rail-ink);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.rail-tool:hover {
+    background: rgba(from var(--color-primary-contrast) r g b / 0.16);
+    color: var(--color-primary-contrast);
 }
 
 /* Count bubble inside a button, e.g. pending submissions on "Review Submissions" */
@@ -149,26 +352,9 @@ body.console ol {
     text-align: center;
 }
 
-.console-sidebar-footer {
-    flex-shrink: 0;
-    padding: 1.25rem 1rem 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.console-sidebar-footer .c-btn {
-    margin-bottom: 1rem;
-}
-
-.console-nav-link-quiet {
-    border-radius: 9999px;
-    font-weight: 500;
-    font-size: 0.8125rem;
-}
-
 /* ---------- Main column ---------- */
 .console-main {
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -178,23 +364,14 @@ body.console ol {
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 1.25rem 3rem;
+    min-height: 3rem;
+    padding: 0.5rem 2rem 0.75rem;
     position: sticky;
     top: 0;
     z-index: 40;
     background: rgba(from var(--color-bg-primary) r g b / 0.8);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-}
-
-.console-menu-toggle {
-    display: none;
-    background: var(--color-bg-secondary);
-    border: none;
-    border-radius: 1rem;
-    padding: 0.5rem;
-    color: var(--color-text-primary);
-    cursor: pointer;
 }
 
 .console-breadcrumbs {
@@ -219,44 +396,81 @@ body.console ol {
     font-weight: 600;
 }
 
-.console-topbar-actions {
+/* The person's menu in the top bar: portrait screens only (the rail holds it otherwise) */
+.console-me-menu {
+    display: none;
+    position: relative;
     margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
 }
 
-.console-user {
+.console-me-menu summary {
+    list-style: none;
+    cursor: pointer;
+    border-radius: 9999px;
+}
+
+.console-me-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.console-me-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    min-width: 15rem;
+    padding: 0.5rem;
+    border-radius: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    background: rgba(from var(--color-surface) r g b / 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: var(--shadow-ambient), 0 0 0 1px rgba(from var(--color-border) r g b / 0.15);
+}
+
+.console-me-pop a {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
 }
 
-.console-user-text {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    line-height: 1.2;
-}
-
-.console-user-text strong {
-    font-size: 0.8125rem;
+.console-me-pop a:hover {
+    background: var(--color-bg-secondary);
     color: var(--color-text-primary);
 }
 
-.console-user-text small {
-    font-size: 0.6875rem;
+.console-me-pop .console-me-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 0.25rem;
+    background: var(--color-bg-secondary);
+}
+
+.console-me-head strong {
+    color: var(--color-text-primary);
+}
+
+.console-me-head small {
+    font-size: 0.75rem;
     color: var(--color-text-tertiary);
 }
 
-.console-content {
-    padding: 1rem 3rem 4rem;
-    max-width: 90rem;
-    width: 100%;
+/* The open section's pages as pills: portrait screens only */
+.rail-subnav {
+    display: none;
 }
 
-.console-scrim {
-    display: none;
+.console-content {
+    padding: 1rem 2rem 4rem;
+    max-width: 90rem;
+    width: 100%;
 }
 
 /* ---------- Page header ---------- */
@@ -1130,10 +1344,6 @@ body.console ol {
     font-size: 1rem;
 }
 
-.settings-tabs {
-    margin-bottom: 2rem;
-}
-
 [data-lang-panel][hidden] {
     display: none;
 }
@@ -1888,38 +2098,123 @@ body.console ol {
     }
 }
 
-@media (max-width: 960px) {
+/* Narrower landscape screens: a slimmer rail */
+@media (max-width: 1200px) {
+    .rail {
+        width: 16rem;
+    }
+}
+
+/* ---------- Portrait screens: the rail becomes a floating bar at the bottom ---------- */
+/* Only the section tiles (icon over name) stay in it; the open section's pages become pills above the page
+   (rail_subnav.html), and the person, Create New Event and the way out move to the top bar's menu. */
+@media (max-width: 960px), (orientation: portrait) and (max-width: 1200px) {
     body.console {
-        grid-template-columns: minmax(0, 1fr);
-        /* The sidebar is off-canvas now, so drop its painted column */
-        background: var(--color-bg-primary);
-    }
-
-    .console-sidebar {
-        position: fixed;
-        inset: 0 auto 0 0;
-        width: 17rem;
-        transform: translateX(-100%);
-        transition: transform 250ms ease;
-    }
-
-    /* Shadow only while open, or it bleeds onto the page from off-canvas */
-    body.sidebar-open .console-sidebar {
-        transform: none;
-        box-shadow: 0 0 48px rgba(from var(--color-text-primary) r g b / 0.15);
-    }
-
-    body.sidebar-open .console-scrim {
         display: block;
-        position: fixed;
-        inset: 0;
-        z-index: 55;
-        background: rgba(from var(--color-bg-tertiary) r g b / 0.6);
-        backdrop-filter: blur(4px);
+        padding: 0;
     }
 
-    .console-menu-toggle {
-        display: inline-grid;
+    .rail {
+        position: fixed;
+        top: auto;
+        left: 0.625rem;
+        right: 0.625rem;
+        bottom: calc(0.625rem + env(safe-area-inset-bottom));
+        width: auto;
+        height: auto;
+        padding: 0.375rem;
+        border-radius: 1.5rem;
+        box-shadow: 0 12px 32px rgba(from var(--color-primary) r g b / 0.3);
+    }
+
+    .rail-blob,
+    .rail-brand,
+    .rail-items,
+    .rail-cta,
+    .rail-me,
+    .rail-foot,
+    .rail-head .rail-chevron {
+        display: none;
+    }
+
+    .rail-nav {
+        margin: 0;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+        overflow: visible;
+    }
+
+    .rail-head {
+        position: relative;
+        height: auto;
+        min-height: 3.5rem;
+        padding: 0.5rem 0.125rem 0.4375rem;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.125rem;
+        border-radius: 1.125rem;
+        font-size: 0.6875rem;
+        line-height: 0.875rem;
+        letter-spacing: -0.01em;
+        text-align: center;
+    }
+
+    .rail-head .rail-label {
+        display: none;
+    }
+
+    .rail-head .rail-short {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .rail-group.open .rail-head {
+        background: rgba(from var(--color-primary-contrast) r g b / 0.16);
+    }
+
+    .rail-head .rail-badge {
+        position: absolute;
+        top: 0.25rem;
+        left: calc(50% + 0.375rem);
+        min-width: 1.125rem;
+        height: 1.125rem;
+        padding: 0 0.3rem;
+    }
+
+    .console-me-menu {
+        display: block;
+    }
+
+    .rail-subnav {
+        display: flex;
+        gap: 0.375rem;
+        padding: 0 1.25rem 0.5rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .rail-pill {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        height: 2.25rem;
+        padding: 0 1rem;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        background: var(--color-bg-secondary);
+        color: var(--color-text-secondary);
+    }
+
+    .rail-pill[aria-current="page"] {
+        background: var(--color-primary);
+        color: var(--color-primary-contrast);
     }
 
     .console-topbar,
@@ -1928,10 +2223,31 @@ body.console ol {
         padding-right: 1.25rem;
     }
 
-    .console-user-text {
-        display: none;
+    .console-topbar {
+        padding-top: 0.75rem;
     }
 
+    /* Room for the bottom bar */
+    .console-content {
+        padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+}
+
+/* The narrowest phones: the longest short names still fit */
+@media (max-width: 420px) {
+    .rail-nav {
+        gap: 0.125rem;
+    }
+
+    .rail-head {
+        padding-left: 0;
+        padding-right: 0;
+        font-size: 0.625rem;
+        letter-spacing: -0.02em;
+    }
+}
+
+@media (max-width: 960px) {
     .c-grid-3 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

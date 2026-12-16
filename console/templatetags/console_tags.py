@@ -58,3 +58,12 @@ def hours(value):
     except (TypeError, ValueError):
         return value
     return int(value) if value == int(value) else value
+
+
+@register.simple_tag(takes_context=True)
+def console_rail(context):
+    """The console rail's sections and pages for the current page (console/nav.py), used by console_layout.html
+    for the rail and for the portrait-screen page pills."""
+    from console.nav import rail
+    match = context['request'].resolver_match
+    return rail(match.url_name if match else '')

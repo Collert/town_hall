@@ -1,0 +1,69 @@
+{% load static i18n avatar_tags %}{% comment %}
+The console rail, in the Hamlet admin-rail style (Pavilion's AdminRail). Sections and pages come from console/nav.py
+(`rail`, set by console_layout.html); the section holding the current page is open. Organization name on top with
+"Town Hall" under it; the signed-in person and the way out (kiosk, public site, feedback, log out) at the bottom.
+On portrait screens only the section tiles show, as a floating bar at the bottom (console_layout.css); the open
+section's pages go in rail_subnav.html above the page, and the rest moves to the top bar's menu.
+{% endcomment %}
+<aside class="rail" id="console-rail" aria-label="{% trans 'Admin' %}">
+    <svg class="rail-blob" aria-hidden="true" width="320" height="320" viewBox="0 0 320 320"><circle cx="160" cy="160" r="160"></circle></svg>
+    <a class="rail-brand" href="{% url 'console_dashboard' %}">
+        <span class="rail-logo">
+            {% if site_settings.logo %}<img src="{{ site_settings.logo.url }}" alt="">{% else %}<img src="{% static 'base/town-hall.svg' %}" alt="">{% endif %}
+        </span>
+        <span class="rail-brand-text">
+            <span class="rail-org">{{ company_name }}</span>
+            <span class="rail-sub">Town Hall</span>
+        </span>
+    </a>
+
+    <nav class="rail-nav" aria-label="{% trans 'Admin sections' %}">
+        {% for g in rail %}
+        <div class="rail-group{% if g.open %} open{% endif %}{% if g.single %} single{% endif %}">
+            <a class="rail-head" href="{{ g.url }}"{% if g.single %}{% if g.open %} aria-current="page"{% endif %}{% else %} aria-expanded="{% if g.open %}true{% else %}false{% endif %}"{% endif %}>
+                <span class="material-symbols-outlined" aria-hidden="true">{{ g.icon }}</span>
+                <span class="rail-label">{{ g.label }}</span><span class="rail-short">{{ g.short }}</span>
+                {% if g.badge %}<span class="rail-badge" title="{% trans 'Waiting for review' %}">{{ g.badge }}</span>{% endif %}
+                {% if not g.single %}<span class="rail-chevron material-symbols-outlined" aria-hidden="true">expand_more</span>{% endif %}
+            </a>
+            {% if g.open and not g.single %}
+            <div class="rail-items">
+                {% for n in g.items %}
+                <a class="rail-item" href="{{ n.url }}"{% if n.current %} aria-current="page"{% endif %}>
+                    <span class="rail-mark" aria-hidden="true"></span><span class="rail-label">{{ n.label }}</span>
+                    {% if n.badge %}<span class="rail-badge">{{ n.badge }}</span>{% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </nav>
+
+    <a class="rail-cta" href="{% url 'console_event_create' %}">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>{% trans "Create New Event" %}
+    </a>
+
+    <a class="rail-me" href="{% url 'my_profile' %}">
+        {% avatar user 'sm' %}
+        <span class="rail-me-text">
+            <span class="rail-me-name">{{ user|display_name }}</span>
+            <span class="rail-me-role">{% if user.is_superuser %}{% trans "Super Admin" %}{% else %}{% trans "Staff" %}{% endif %}</span>
+        </span>
+    </a>
+
+    <div class="rail-foot">
+        <a class="rail-tool" href="{% url 'kiosk_home' %}" title="{% trans 'Kiosk Mode' %}" aria-label="{% trans 'Kiosk Mode' %}">
+            <span class="material-symbols-outlined" aria-hidden="true">tablet_mac</span>
+        </a>
+        <a class="rail-tool" href="{% url 'home' %}" title="{% trans 'View Public Site' %}" aria-label="{% trans 'View Public Site' %}">
+            <span class="material-symbols-outlined" aria-hidden="true">public</span>
+        </a>
+        <a class="rail-tool" href="https://hamlet.software/feedback" target="_blank" rel="noopener" title="{% trans 'Give feedback' %}" aria-label="{% trans 'Give feedback' %}">
+            <span class="material-symbols-outlined" aria-hidden="true">feedback</span>
+        </a>
+        <a class="rail-tool" href="{% url 'logout' %}" title="{% trans 'Log Out' %}" aria-label="{% trans 'Log Out' %}">
+            <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+        </a>
+    </div>
+</aside>
