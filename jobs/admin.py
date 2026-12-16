@@ -18,7 +18,7 @@ class RoleAdmin(admin.ModelAdmin):
 
 @admin.register(Shift)
 class ShiftAdmin(admin.ModelAdmin):
-    readonly_fields = ('start_time',)
+    list_display = ('__str__', 'start_time', 'end_time')
 
 
 admin.site.register(Role, RoleAdmin)
