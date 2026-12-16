@@ -1,9 +1,25 @@
 // Shared console behaviour. Prefer HTMX attributes in templates; this file only
 // holds the few interactions HTMX cannot express.
 (function () {
-    // The sidebar's page list scrolls on short screens: start with the current page's link in view.
-    const current = document.querySelector('.console-nav .console-nav-link.active');
-    if (current) current.scrollIntoView({ block: 'nearest' });
+    // The open rail section's pages scroll on short screens, and the portrait page pills scroll sideways:
+    // start with the current page in the middle of its list (without scrolling the page itself).
+    document.querySelectorAll('.rail-nav [aria-current="page"], .rail-subnav [aria-current="page"]').forEach((el) => {
+        // Innermost list first (the open section's pages), then the section list around it on very short screens.
+        let box = el.parentElement.closest('.rail-items, .rail-nav, .rail-subnav');
+        while (box) {
+            const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+            box.scrollTo({
+                top: box.scrollTop + r.top - b.top - (b.height - r.height) / 2,
+                left: box.scrollLeft + r.left - b.left - (b.width - r.width) / 2,
+            });
+            box = box.parentElement.closest('.rail-nav');
+        }
+    });
+
+    // The top bar's account menu (portrait screens) closes on a click elsewhere.
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.console-me-menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+    });
 
     // <dialog> helpers: [data-dialog-open="id"] opens, [data-dialog-close] closes,
     // clicking the backdrop closes.

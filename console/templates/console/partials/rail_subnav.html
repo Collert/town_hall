@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}
+Portrait screens only (hidden otherwise by console_layout.css): the open rail section's pages as a row of pills,
+since the bottom bar shows just the sections. Single-page sections need no row.
+{% endcomment %}
+{% for g in rail %}{% if g.open and not g.single %}
+<nav class="rail-subnav" aria-label="{{ g.label }}">
+    {% for n in g.items %}
+    <a class="rail-pill" href="{{ n.url }}"{% if n.current %} aria-current="page"{% endif %}>
+        {{ n.label }}{% if n.badge %}<span class="rail-badge">{{ n.badge }}</span>{% endif %}
+    </a>
+    {% endfor %}
+</nav>
+{% endif %}{% endfor %}
