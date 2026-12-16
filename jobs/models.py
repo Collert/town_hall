@@ -148,7 +148,7 @@ class Shift(models.Model):
     event_role_slot = models.ForeignKey('events.EventRoleSlot', on_delete=models.CASCADE, related_name='shifts', blank=True, null=True)
     role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='shifts', blank=True, null=True, help_text='Optional role reference for shifts that are not tied to a specific event role slot')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='shifts')
-    start_time = models.DateTimeField(auto_now_add=True)
+    start_time = models.DateTimeField(auto_now_add=True, editable=True)
     end_time = models.DateTimeField(null=True, blank=True)
     clutched = models.BooleanField(default=False, help_text='Whether this shift was clutched (i.e., the user stepped in to cover a shift at the last minute)')
     end_impact_points = models.IntegerField(null=True, blank=True, help_text='Impact points calculated at the end of the shift')
