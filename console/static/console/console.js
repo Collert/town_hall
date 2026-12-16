@@ -1,11 +1,19 @@
 // Shared console behaviour. Prefer HTMX attributes in templates; this file only
 // holds the few interactions HTMX cannot express.
 (function () {
-    // The rail's section list scrolls on short screens, and the portrait page pills scroll sideways:
-    // start with the current page in view (without scrolling the page itself).
+    // The open rail section's pages scroll on short screens, and the portrait page pills scroll sideways:
+    // start with the current page in the middle of its list (without scrolling the page itself).
     document.querySelectorAll('.rail-nav [aria-current="page"], .rail-subnav [aria-current="page"]').forEach((el) => {
-        const box = el.parentElement.closest('.rail-nav, .rail-subnav');
-        if (box) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2, left: el.offsetLeft - box.clientWidth / 2 });
+        // Innermost list first (the open section's pages), then the section list around it on very short screens.
+        let box = el.parentElement.closest('.rail-items, .rail-nav, .rail-subnav');
+        while (box) {
+            const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+            box.scrollTo({
+                top: box.scrollTop + r.top - b.top - (b.height - r.height) / 2,
+                left: box.scrollLeft + r.left - b.left - (b.width - r.width) / 2,
+            });
+            box = box.parentElement.closest('.rail-nav');
+        }
     });
 
     // The top bar's account menu (portrait screens) closes on a click elsewhere.
