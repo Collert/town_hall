@@ -226,6 +226,7 @@ def event_detail(request, event_id):
         'role_slots': unique_role_slots,
         'role_slots_data': role_slots_data,
         'event_volunteers': photos_first(event.volunteers().select_related('profile')),
+        'calendar_links': event.calendar_links(request.build_absolute_uri(reverse('opportunity_detail', args=[event.pk]))),
         'cancellable_slots': reliability.cancellable(my_slots, user) if user.is_authenticated else [],
         **_chain_context(event, user, my_slots),
     })
@@ -417,8 +418,11 @@ def respond_to_invite(request, token):
 
 def download_ics(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    response = HttpResponse(event.generate_ics(), content_type='text/calendar')
-    response['Content-Disposition'] = f'attachment; filename="event-{event.pk}.ics"'
+    response = HttpResponse(event.generate_ics(), content_type='text/calendar; charset=utf-8')
+    # Served inline, iPhones and Macs open the "Add event" sheet in Calendar instead of saving
+    # a file; ?download=1 saves it for other calendar apps.
+    disposition = 'attachment' if request.GET.get('download') else 'inline'
+    response['Content-Disposition'] = f'{disposition}; filename="event-{event.pk}.ics"'
     return response
 
 
