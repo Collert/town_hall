@@ -179,6 +179,12 @@ class ConsolePageTests(ConsoleFixture):
                 self.assertNotContains(response, '<html')
 
 
+    def test_rail_tells_the_styles_how_many_pages_each_section_has(self):
+        """An open section keeps room for its pages; with the count, a short one (Events has two) leaves no gap."""
+        html = self.client.get(reverse('console_venues')).content.decode()
+        self.assertIn('<div class="rail-group open" style="--rail-pages: 2">', html)
+        self.assertIn('<div class="rail-group" style="--rail-pages: 8">', html)      # Organization
+
 class ConsoleAccessTests(ConsoleFixture):
     def test_volunteers_are_forbidden(self):
         self.client.force_login(self.vol)
