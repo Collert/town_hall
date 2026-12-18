@@ -114,6 +114,10 @@
     transition: transform 200ms ease;
 }
 
+.calendar-menu-chevron[hidden] {
+    display: none;
+}
+
 .calendar-menu[open] .calendar-menu-chevron {
     transform: rotate(180deg);
 }

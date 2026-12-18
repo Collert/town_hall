@@ -38,7 +38,7 @@
                     {% trans "Sign Up for a Role" %}
                     <span class="material-symbols-outlined">arrow_forward</span>
                 </a>
-                <details class="calendar-menu">
+                <details class="calendar-menu" data-apple-url="{% url 'event_download_ics' event.pk %}">
                     <summary class="btn btn-outline btn-lg btn-rounded">
                         <span class="material-symbols-outlined">event</span>
                         {% trans "Add to Calendar" %}
@@ -641,6 +641,19 @@
     // Close the "Add to Calendar" menu on an outside click, Escape or once a choice is made.
     const calendarMenu = document.querySelector('.calendar-menu');
     if (calendarMenu) {
+        // Safari on iPhone, iPad and Mac opens an .ics link as Calendar's "Add event" sheet, so
+        // there the button adds the event in one tap. Other browsers would download the file,
+        // so they keep the menu. A wrong guess just shows the menu.
+        const ua = navigator.userAgent;
+        const appleSafari = /iPhone|iPad|iPod|Macintosh/.test(ua) && /Safari/.test(ua)
+            && !/Chrome|CriOS|Chromium|FxiOS|Firefox|EdgiOS|Edg|OPR|OPiOS/.test(ua);
+        if (appleSafari) {
+            calendarMenu.querySelector('summary').addEventListener('click', (e) => {
+                e.preventDefault();
+                window.location.href = calendarMenu.dataset.appleUrl;
+            });
+            calendarMenu.querySelector('.calendar-menu-chevron').hidden = true;
+        }
         document.addEventListener('click', (e) => {
             if (!calendarMenu.contains(e.target) || e.target.closest('.calendar-menu-list a')) calendarMenu.open = false;
         });
