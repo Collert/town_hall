@@ -2,6 +2,13 @@
 
 Release Please adds each new release at the top of this file, from the `feat:` and `fix:` commits since the last one.
 
+## [1.4.0](https://github.com/Collert/town_hall/compare/v1.3.1...v1.4.0) (2026-12-18)
+
+
+### Features
+
+* **switchboard:** Town Hall can now be connected to Switchboard ([7c51a32](https://github.com/Collert/town_hall/commit/7c51a3264eeca3fd2a9cee54649cf00d85d0b032))
+
 ## [1.3.1](https://github.com/Collert/town_hall/compare/v1.3.0...v1.3.1) (2026-12-18)
 
 
