@@ -2,6 +2,15 @@
 
 Release Please adds each new release at the top of this file, from the `feat:` and `fix:` commits since the last one.
 
+## [1.4.1](https://github.com/Collert/town_hall/compare/v1.4.0...v1.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **events:** Add to Calendar opens your calendar instead of downloading a file ([8864ee0](https://github.com/Collert/town_hall/commit/8864ee0fc50d3252d0bc104bcf6e52c949677804))
+* **events:** Add to Calendar opens your calendar instead of downloading a file ([b52a8d0](https://github.com/Collert/town_hall/commit/b52a8d00c24aef2448f5b2eeb7a2496e8ec09ab8))
+* **events:** one-tap Add to Calendar in Safari on iPhone, iPad and Mac ([0a80e0f](https://github.com/Collert/town_hall/commit/0a80e0f44b551fecbfc699d3c62b0f45f5f7c039))
+
 ## [1.4.0](https://github.com/Collert/town_hall/compare/v1.3.1...v1.4.0) (2026-12-18)
 
 
