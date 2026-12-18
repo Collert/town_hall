@@ -122,6 +122,9 @@ body.console ol {
 
 .rail-group {
     flex: none;
+    /* The least height an open section keeps for its pages: about three of them (8rem), or all of them when it has
+       fewer (2.5rem each, 0.125rem apart), so a short section leaves no gap. --rail-pages is set in rail.html. */
+    --rail-pages-min: min(8rem, calc(var(--rail-pages, 3) * 2.625rem - 0.125rem));
 }
 
 .rail-head {
@@ -184,8 +187,8 @@ body.console ol {
 /* It shrinks down to its header plus the pages' min-height; below that the whole section list scrolls instead. */
 .rail-group.open:not(.single) {
     flex: 0 1 auto;
-    /* header (3rem) + the pages' margins (0.5rem) + their min-height (8rem) */
-    min-height: 11.5rem;
+    /* header (3rem) + the pages' margins (0.5rem) + their min-height */
+    min-height: calc(3.5rem + var(--rail-pages-min));
     display: flex;
     flex-direction: column;
 }
@@ -202,7 +205,7 @@ body.console ol {
     gap: 0.125rem;
     flex: 0 1 auto;
     /* Always room for about three pages before it scrolls */
-    min-height: 8rem;
+    min-height: var(--rail-pages-min);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;

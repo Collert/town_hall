@@ -19,7 +19,7 @@ section's pages go in rail_subnav.html above the page, and the rest moves to the
 
     <nav class="rail-nav" aria-label="{% trans 'Admin sections' %}">
         {% for g in rail %}
-        <div class="rail-group{% if g.open %} open{% endif %}{% if g.single %} single{% endif %}">
+        <div class="rail-group{% if g.open %} open{% endif %}{% if g.single %} single{% endif %}" style="--rail-pages: {{ g.items|length }}">
             <a class="rail-head" href="{{ g.url }}"{% if g.single %}{% if g.open %} aria-current="page"{% endif %}{% else %} aria-expanded="{% if g.open %}true{% else %}false{% endif %}"{% endif %}>
                 <span class="material-symbols-outlined" aria-hidden="true">{{ g.icon }}</span>
                 <span class="rail-label">{{ g.label }}</span><span class="rail-short">{{ g.short }}</span>
