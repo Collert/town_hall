@@ -11186,7 +11186,7 @@ msgstr ""
 
 #: mcp_server/templates/mcp_server/authorize.html:44
 msgid "Delete anything"
-msgstr ""
+msgstr "Eliminar nada"
 
 #: mcp_server/templates/mcp_server/authorize.html:45
 #, fuzzy
@@ -11273,3 +11273,170 @@ msgstr "Solicitar una función"
 #: console/templates/console/console_layout.html
 msgid "Give feedback"
 msgstr "Enviar comentarios"
+
+#: console/templates/console/backend_settings.html
+msgid "Workflows (Switchboard)"
+msgstr "Flujos de trabajo (Switchboard)"
+
+#: console/templates/console/backend_settings.html
+msgid "Switchboard is your organization's workflow builder. Something that happens here, such as a volunteer reaching a level or completing a shift, can start steps in your other apps, and their workflows can look up or add volunteers and send notifications here. Connecting starts in Switchboard: add Town Hall there and type this address."
+msgstr "Switchboard es el creador de flujos de trabajo de tu organización. Algo que ocurre aquí, como que un voluntario alcance un nivel o complete un turno, puede iniciar pasos en tus otras aplicaciones, y sus flujos pueden buscar o añadir voluntarios y enviar notificaciones aquí. La conexión se inicia en Switchboard: añade Town Hall allí y escribe esta dirección."
+
+#: console/templates/console/backend_settings.html
+msgid "This Town Hall's address"
+msgstr "Dirección de este Town Hall"
+
+#: console/templates/console/backend_settings.html
+msgid "You'll be brought back here to approve the connection with your staff account."
+msgstr "Volverás aquí para aprobar la conexión con tu cuenta de personal."
+
+#: console/templates/console/backend_settings.html
+msgid "Connected Switchboards"
+msgstr "Switchboards conectados"
+
+#: console/templates/console/backend_settings.html
+msgid "Broken"
+msgstr "Rota"
+
+#: console/templates/console/backend_settings.html
+msgid "Failing"
+msgstr "Con fallos"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "connected %(when)s by %(person)s"
+msgstr "conectado el %(when)s por %(person)s"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "connected %(when)s"
+msgstr "conectado el %(when)s"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "last delivery %(ago)s ago"
+msgstr "última entrega hace %(ago)s"
+
+#: console/templates/console/backend_settings.html
+msgid "nothing delivered yet"
+msgstr "aún no se ha entregado nada"
+
+#: console/templates/console/backend_settings.html
+msgid "Switchboard no longer knows this connection, so nothing is sent to it. Disconnect it, then connect again from Switchboard."
+msgstr "Switchboard ya no reconoce esta conexión, así que no se le envía nada. Desconéctala y vuelve a conectar desde Switchboard."
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "The last delivery attempt failed: %(error)s"
+msgid_plural "The last %(n)s delivery attempts failed: %(error)s"
+msgstr[0] "El último intento de entrega falló: %(error)s"
+msgstr[1] "Los últimos %(n)s intentos de entrega fallaron: %(error)s"
+msgstr[2] "Los últimos %(n)s intentos de entrega fallaron: %(error)s"
+
+#: console/templates/console/backend_settings.html
+msgid "Disconnect this Switchboard? Its workflows will stop hearing from Town Hall and can no longer use it."
+msgstr "¿Desconectar este Switchboard? Sus flujos de trabajo dejarán de recibir avisos de Town Hall y ya no podrán usarlo."
+
+#: console/templates/console/backend_settings.html
+msgid "Recent deliveries"
+msgstr "Entregas recientes"
+
+#: console/templates/console/backend_settings.html
+msgid "Delivered"
+msgstr "Entregado"
+
+#: console/templates/console/backend_settings.html
+msgid "Failed"
+msgstr "Fallido"
+
+#: console/templates/console/backend_settings.html
+msgid "Retrying"
+msgstr "Reintentando"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "%(n)s attempt"
+msgid_plural "%(n)s attempts"
+msgstr[0] "%(n)s intento"
+msgstr[1] "%(n)s intentos"
+msgstr[2] "%(n)s intentos"
+
+#: console/templates/console/backend_settings.html
+msgid "No Switchboard is connected, so nothing is sent anywhere."
+msgstr "No hay ningún Switchboard conectado, así que no se envía nada a ninguna parte."
+
+#: console/views/settings.py
+#, python-format
+msgid "%(name)s is disconnected. Its workflows can no longer use Town Hall."
+msgstr "%(name)s está desconectado. Sus flujos de trabajo ya no pueden usar Town Hall."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Connect Switchboard"
+msgstr "Conectar Switchboard"
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "Connect Switchboard to %(company_name)s"
+msgstr "Conectar Switchboard a %(company_name)s"
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "%(name)s's Switchboard at %(host)s wants to use Town Hall in its workflows."
+msgstr "El Switchboard de %(name)s en %(host)s quiere usar Town Hall en sus flujos de trabajo."
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "The Switchboard at %(host)s wants to use Town Hall in its workflows."
+msgstr "El Switchboard en %(host)s quiere usar Town Hall en sus flujos de trabajo."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign in as anyone or see passwords"
+msgstr "Iniciar sesión como otra persona ni ver contraseñas"
+
+#: switchboard/views.py
+msgid "This connection link is invalid or out of date. Start connecting again from Switchboard."
+msgstr "Este enlace de conexión no es válido o ha caducado. Vuelve a iniciar la conexión desde Switchboard."
+
+#: switchboard/views.py
+msgid "Only staff accounts can connect Switchboard to Town Hall."
+msgstr "Solo las cuentas de personal pueden conectar Switchboard a Town Hall."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Be told what happens with volunteers: registering, levels and points, profile and account changes, permanent roles, endorsements, training and certificates"
+msgstr "Recibir avisos de lo que pasa con los voluntarios: registros, niveles y puntos, cambios de perfil y de cuenta, roles permanentes, recomendaciones, formación y certificados"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Be told about events and shifts: events created, published, moved, starting and ending, and sign-ups, invitations, check-ins, completed and missed shifts, and feedback"
+msgstr "Recibir avisos sobre eventos y turnos: eventos creados, publicados, cambiados de fecha, que empiezan y terminan, e inscripciones, invitaciones, registros de entrada, turnos completados y perdidos, y opiniones"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Look up volunteers (name, email, phone, level, points, hours, skills and reliability), events, shifts, roles, training and venues"
+msgstr "Buscar voluntarios (nombre, correo, teléfono, nivel, puntos, horas, habilidades y fiabilidad), eventos, turnos, roles, formación y lugares"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Add volunteers, change their name, phone and location, assign permanent roles, and deactivate or reactivate volunteers (never staff)"
+msgstr "Añadir voluntarios, cambiar su nombre, teléfono y ubicación, asignar roles permanentes y desactivar o reactivar voluntarios (nunca al personal)"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Award or take away impact points, and give endorsements in a person's name"
+msgstr "Dar o quitar puntos de impacto y dar recomendaciones en nombre de una persona"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Create and edit events, publish or hide them, and add shifts"
+msgstr "Crear y editar eventos, publicarlos u ocultarlos y añadir turnos"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign volunteers up for shifts under the usual rules, cancel sign-ups, send invitations, and check volunteers in and out"
+msgstr "Apuntar voluntarios a turnos con las reglas habituales, cancelar inscripciones, enviar invitaciones y registrar la entrada y la salida de los voluntarios"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Send volunteers notifications and messages, and post notices at venues"
+msgstr "Enviar notificaciones y mensajes a los voluntarios y publicar avisos en los lugares"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign anyone up without the training and certificates a role requires"
+msgstr "Apuntar a nadie sin la formación y los certificados que exige un rol"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Change emails, passwords, staff access or organization settings"
+msgstr "Cambiar correos, contraseñas, accesos del personal ni los ajustes de la organización"
