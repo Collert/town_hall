@@ -914,6 +914,15 @@ class PushTests(PostOfficeConnectedCase):
         self.assertEqual(len(self.fake.of('DELETE', f'/push-apps/notifications/members/user_{self.volunteer.pk}')), 1)
         self.assertEqual(len(self.fake.of('PUT', '/push-apps/notifications')), 1)  # set up once per connection
 
+    def test_a_channel_gone_in_post_office_is_set_up_again(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.add_device(self.volunteer)
+        member = f'/push-apps/notifications/members/user_{self.volunteer.pk}'
+        self.fake.errors[('PUT', member)] = [post_office.PostOfficeError('no', 404, 'unknown_audience')]
+        post_office.sync_push(self.volunteer.pk)
+        self.assertEqual(len(self.fake.of('PUT', '/push-apps/notifications')), 2)
+        self.assertEqual(len(self.fake.of('PUT', member)), 3)  # first sync, refused, then again
+
     def post(self, body, secret='s' * 43):
         import hashlib
         import hmac
@@ -967,3 +976,27 @@ class PushTests(PostOfficeConnectedCase):
         with mock.patch('base.push.is_on', return_value=True), mock.patch('base.push.run_after_commit') as run:
             push.notify('shift_reminder', self.volunteer, {})
             run.assert_called_once()
+
+
+class ThrottleTests(PostOfficeTestCase):
+    """Post Office answers 429 past 60 requests a second: wait a second and continue (INTEGRATION.md)."""
+
+    def test_a_throttled_call_waits_and_tries_again(self):
+        throttled = post_office.PostOfficeError('slow down', 429, 'throttled')
+        with mock.patch('base.post_office._http_once', side_effect=[throttled, {'ok': True}]) as once, \
+                mock.patch('base.post_office.time.sleep') as sleep:
+            self.assertEqual(post_office._http('GET', 'https://post.example.org/api/v1/lists', 'k'), {'ok': True})
+        self.assertEqual(once.call_count, 2)
+        sleep.assert_called_once_with(1)
+
+    def test_it_gives_up_after_a_few_tries_and_other_errors_are_not_retried(self):
+        throttled = post_office.PostOfficeError('slow down', 429, 'throttled')
+        with mock.patch('base.post_office._http_once', side_effect=throttled) as once, \
+                mock.patch('base.post_office.time.sleep'):
+            with self.assertRaises(post_office.PostOfficeError):
+                post_office._http('GET', 'https://post.example.org/api/v1/lists', 'k')
+        self.assertEqual(once.call_count, post_office.THROTTLE_RETRIES + 1)
+        with mock.patch('base.post_office._http_once', side_effect=post_office.PostOfficeError('no', 403)) as once:
+            with self.assertRaises(post_office.PostOfficeError):
+                post_office._http('GET', 'https://post.example.org/api/v1/lists', 'k')
+        self.assertEqual(once.call_count, 1)

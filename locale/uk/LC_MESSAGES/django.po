@@ -12229,3 +12229,172 @@ msgstr "Тагальська"
 
 #~ msgid "Confirming..."
 #~ msgstr "Підтвердження..."
+
+#: console/templates/console/backend_settings.html
+msgid "Workflows (Switchboard)"
+msgstr "Робочі процеси (Switchboard)"
+
+#: console/templates/console/backend_settings.html
+msgid "Switchboard is your organization's workflow builder. Something that happens here, such as a volunteer reaching a level or completing a shift, can start steps in your other apps, and their workflows can look up or add volunteers and send notifications here. Connecting starts in Switchboard: add Town Hall there and type this address."
+msgstr "Switchboard — це конструктор робочих процесів вашої організації. Те, що відбувається тут, наприклад волонтер досягає рівня або завершує зміну, може запускати кроки в інших ваших застосунках, а їхні процеси можуть шукати чи додавати волонтерів і надсилати сповіщення тут. Підключення починається у Switchboard: додайте там Town Hall і введіть цю адресу."
+
+#: console/templates/console/backend_settings.html
+msgid "This Town Hall's address"
+msgstr "Адреса цього Town Hall"
+
+#: console/templates/console/backend_settings.html
+msgid "You'll be brought back here to approve the connection with your staff account."
+msgstr "Вас буде повернуто сюди, щоб схвалити підключення своїм обліковим записом персоналу."
+
+#: console/templates/console/backend_settings.html
+msgid "Connected Switchboards"
+msgstr "Підключені Switchboard"
+
+#: console/templates/console/backend_settings.html
+msgid "Broken"
+msgstr "Розірвано"
+
+#: console/templates/console/backend_settings.html
+msgid "Failing"
+msgstr "Збої"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "connected %(when)s by %(person)s"
+msgstr "підключено %(when)s, %(person)s"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "connected %(when)s"
+msgstr "підключено %(when)s"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "last delivery %(ago)s ago"
+msgstr "остання доставка %(ago)s тому"
+
+#: console/templates/console/backend_settings.html
+msgid "nothing delivered yet"
+msgstr "ще нічого не доставлено"
+
+#: console/templates/console/backend_settings.html
+msgid "Switchboard no longer knows this connection, so nothing is sent to it. Disconnect it, then connect again from Switchboard."
+msgstr "Switchboard більше не знає цього підключення, тому йому нічого не надсилається. Відключіть його, а потім підключіться знову зі Switchboard."
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "The last delivery attempt failed: %(error)s"
+msgid_plural "The last %(n)s delivery attempts failed: %(error)s"
+msgstr[0] "Остання %(n)s спроба доставки не вдалася: %(error)s"
+msgstr[1] "Останні %(n)s спроби доставки не вдалися: %(error)s"
+msgstr[2] "Останні %(n)s спроб доставки не вдалися: %(error)s"
+msgstr[3] "Останні %(n)s спроби доставки не вдалися: %(error)s"
+
+#: console/templates/console/backend_settings.html
+msgid "Disconnect this Switchboard? Its workflows will stop hearing from Town Hall and can no longer use it."
+msgstr "Відключити цей Switchboard? Його робочі процеси більше не отримуватимуть подій від Town Hall і не зможуть ним користуватися."
+
+#: console/templates/console/backend_settings.html
+msgid "Recent deliveries"
+msgstr "Останні доставки"
+
+#: console/templates/console/backend_settings.html
+msgid "Delivered"
+msgstr "Доставлено"
+
+#: console/templates/console/backend_settings.html
+msgid "Failed"
+msgstr "Не вдалося"
+
+#: console/templates/console/backend_settings.html
+msgid "Retrying"
+msgstr "Повторна спроба"
+
+#: console/templates/console/backend_settings.html
+#, python-format
+msgid "%(n)s attempt"
+msgid_plural "%(n)s attempts"
+msgstr[0] "%(n)s спроба"
+msgstr[1] "%(n)s спроби"
+msgstr[2] "%(n)s спроб"
+msgstr[3] "%(n)s спроби"
+
+#: console/templates/console/backend_settings.html
+msgid "No Switchboard is connected, so nothing is sent anywhere."
+msgstr "Жоден Switchboard не підключено, тож нічого нікуди не надсилається."
+
+#: console/views/settings.py
+#, python-format
+msgid "%(name)s is disconnected. Its workflows can no longer use Town Hall."
+msgstr "%(name)s відключено. Його робочі процеси більше не можуть користуватися Town Hall."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Connect Switchboard"
+msgstr "Підключити Switchboard"
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "Connect Switchboard to %(company_name)s"
+msgstr "Підключити Switchboard до %(company_name)s"
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "%(name)s's Switchboard at %(host)s wants to use Town Hall in its workflows."
+msgstr "Switchboard організації %(name)s на %(host)s хоче використовувати Town Hall у своїх робочих процесах."
+
+#: switchboard/templates/switchboard/authorize.html
+#, python-format
+msgid "The Switchboard at %(host)s wants to use Town Hall in its workflows."
+msgstr "Switchboard на %(host)s хоче використовувати Town Hall у своїх робочих процесах."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign in as anyone or see passwords"
+msgstr "Входити від чийогось імені чи бачити паролі"
+
+#: switchboard/views.py
+msgid "This connection link is invalid or out of date. Start connecting again from Switchboard."
+msgstr "Це посилання для підключення недійсне або застаріле. Почніть підключення знову зі Switchboard."
+
+#: switchboard/views.py
+msgid "Only staff accounts can connect Switchboard to Town Hall."
+msgstr "Лише облікові записи персоналу можуть підключати Switchboard до Town Hall."
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Be told what happens with volunteers: registering, levels and points, profile and account changes, permanent roles, endorsements, training and certificates"
+msgstr "Дізнаватися, що відбувається з волонтерами: реєстрація, рівні та бали, зміни профілю й облікового запису, постійні ролі, рекомендації, навчання та сертифікати"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Be told about events and shifts: events created, published, moved, starting and ending, and sign-ups, invitations, check-ins, completed and missed shifts, and feedback"
+msgstr "Дізнаватися про події та зміни: події створено, опубліковано, перенесено, вони починаються й закінчуються, а також записи, запрошення, відмітки про прибуття, завершені та пропущені зміни й відгуки"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Look up volunteers (name, email, phone, level, points, hours, skills and reliability), events, shifts, roles, training and venues"
+msgstr "Шукати волонтерів (ім'я, електронна пошта, телефон, рівень, бали, години, навички та надійність), події, зміни, ролі, навчання та локації"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Add volunteers, change their name, phone and location, assign permanent roles, and deactivate or reactivate volunteers (never staff)"
+msgstr "Додавати волонтерів, змінювати їхнє ім'я, телефон і місцезнаходження, призначати постійні ролі, а також деактивувати чи знову активувати волонтерів (але не персонал)"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Award or take away impact points, and give endorsements in a person's name"
+msgstr "Нараховувати чи знімати бали впливу та давати рекомендації від імені людини"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Create and edit events, publish or hide them, and add shifts"
+msgstr "Створювати й редагувати події, публікувати чи приховувати їх і додавати зміни"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign volunteers up for shifts under the usual rules, cancel sign-ups, send invitations, and check volunteers in and out"
+msgstr "Записувати волонтерів на зміни за звичайними правилами, скасовувати записи, надсилати запрошення та відмічати прибуття й вихід волонтерів"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Send volunteers notifications and messages, and post notices at venues"
+msgstr "Надсилати волонтерам сповіщення й повідомлення та публікувати оголошення на локаціях"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Sign anyone up without the training and certificates a role requires"
+msgstr "Записувати когось без навчання та сертифікатів, яких вимагає роль"
+
+#: switchboard/templates/switchboard/authorize.html
+msgid "Change emails, passwords, staff access or organization settings"
+msgstr "Змінювати електронні адреси, паролі, доступ персоналу чи налаштування організації"

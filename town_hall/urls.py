@@ -45,6 +45,8 @@ urlpatterns = [
     path('post-office/authorize', post_office.authorize, name='post_office_authorize'),
     path('post-office/v1/token', post_office.token, name='post_office_token'),
     path('post-office/v1/push', post_office.push_receive, name='post_office_push'),
+    # Switchboard (workflow builder): its manifest, consent page and API; fixed paths
+    path('', include('switchboard.urls')),
 ]
 
 # URLs that should be prefixed with language code

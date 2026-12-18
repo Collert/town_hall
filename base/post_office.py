@@ -35,6 +35,7 @@ import logging
 import re
 import secrets
 import threading
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -278,8 +279,22 @@ def token(request):
 # Calling Post Office's API (templates, messages)
 # ---------------------------------------------------------------------------
 
+THROTTLE_RETRIES = 3  # Post Office allows 60 requests a second per key; past that it answers 429
+
+
 def _http(method, url, key, payload=None):
-    """JSON in, JSON out. Raises PostOfficeError with Post Office's error code."""
+    """JSON in, JSON out. Raises PostOfficeError with Post Office's error code. A 429 (``throttled``)
+    waits a second and tries again, as the contract asks, a few times before giving up."""
+    for attempt in range(THROTTLE_RETRIES + 1):
+        try:
+            return _http_once(method, url, key, payload)
+        except PostOfficeError as exc:
+            if exc.status != 429 or attempt == THROTTLE_RETRIES:
+                raise
+            time.sleep(1)
+
+
+def _http_once(method, url, key, payload=None):
     data = json.dumps(payload, default=str).encode() if payload is not None else None
     request = urllib.request.Request(url, data=data, method=method, headers={
         'Accept': 'application/json', 'Content-Type': 'application/json',
@@ -636,11 +651,26 @@ def sync_push(user_pk, creds=None):
     register_push(creds)
     user = User.objects.select_related('profile').filter(pk=user_pk).first()
     path = _endpoint(creds, f'push-apps/{PUSH_AUDIENCE}/members/{external_id(user_pk)}')
-    if user is not None and user.is_active and user.email and PushSubscription.objects.filter(user=user).exists():
-        answer = _http('PUT', path, creds['api_key'], member(user)) or {}
-        _keep_push_choice(user_pk, answer.get('push'))
-    else:
-        _http('DELETE', path, creds['api_key'])
+    has_device = bool(user is not None and user.is_active and user.email
+                      and PushSubscription.objects.filter(user=user).exists())
+
+    def call():
+        if has_device:
+            answer = _http('PUT', path, creds['api_key'], member(user)) or {}
+            _keep_push_choice(user_pk, answer.get('push'))
+        else:
+            _http('DELETE', path, creds['api_key'])
+    try:
+        call()
+    except PostOfficeError as exc:
+        if exc.code != 'unknown_audience':
+            raise
+        # The channel is gone in Post Office (removed there, or set up from another cache): set it up again.
+        conn = connection()
+        if conn is not None:
+            cache.delete(PUSH_LIST_KEY.format(conn.pk))
+        register_push(creds)
+        call()
 
 
 def _keep_push_choice(user_pk, state):

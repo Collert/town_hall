@@ -140,6 +140,7 @@ urlpatterns = [
     path('settings/backend/post-office/announcements/', settings_views.post_office_announcements, name='console_post_office_announcements'),
     path('settings/backend/email-service/', settings_views.email_service, name='console_email_service'),
     path('settings/backend/post-office/disconnect/', settings_views.post_office_disconnect, name='console_post_office_disconnect'),
+    path('settings/backend/switchboard/<int:connection_id>/disconnect/', settings_views.switchboard_disconnect, name='console_switchboard_disconnect'),
     path('settings/backend/belltower/link-users/', settings_views.belltower_link_users, name='console_belltower_link_users'),
     path('communication/email/', communication.email_settings, name='console_communication_email'),
     path('communication/email/status/', communication.task_status, name='console_listmonk_status'),
