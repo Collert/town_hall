@@ -30,6 +30,7 @@
 /* Floating Hero Card */
 .event-hero-card {
     position: relative;
+    z-index: 5; /* keeps the Add to Calendar menu above the content below */
     max-width: 1536px;
     margin: -5rem auto 0;
     padding: 0 2rem;
@@ -93,6 +94,63 @@
 
 .btn-outline:hover {
     background: var(--color-bg-secondary);
+}
+
+/* "Add to Calendar" menu */
+.calendar-menu {
+    position: relative;
+}
+
+.calendar-menu summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.calendar-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.calendar-menu-chevron {
+    transition: transform 200ms ease;
+}
+
+.calendar-menu[open] .calendar-menu-chevron {
+    transform: rotate(180deg);
+}
+
+.calendar-menu-list {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 20;
+    min-width: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem;
+    border-radius: 1rem;
+    background: var(--color-surface);
+    border: 1px solid rgba(from var(--color-text-primary) r g b / 0.15);
+    box-shadow: 0 16px 32px rgba(from var(--color-primary) r g b / 0.12);
+}
+
+.calendar-menu-list a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 1rem;
+    border-radius: 1rem;
+    color: var(--color-text-primary);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.calendar-menu-list a:hover,
+.calendar-menu-list a:focus-visible {
+    background: var(--color-bg-secondary);
+}
+
+.calendar-menu-list .material-symbols-outlined {
+    color: var(--color-accent);
 }
 
 /* Main Content Grid */
@@ -1136,6 +1194,12 @@ Since the background is already primary-light usually, let's keep it that way fo
     .event-hero-actions .btn {
         width: 100%;
         justify-content: center;
+    }
+
+    .calendar-menu-list {
+        position: static;
+        margin-top: 0.5rem;
+        box-shadow: none;
     }
 
     .impact-bento {

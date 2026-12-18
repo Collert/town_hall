@@ -94,6 +94,39 @@ class Event(models.Model):
             "END:VCALENDAR\r\n"
         )
 
+    def calendar_links(self, page_url=''):
+        """Links that open Google Calendar and Outlook with this event filled in.
+        `page_url` (the event page) is added to the description."""
+        from urllib.parse import urlencode
+        start = self.start_date.astimezone(dt_timezone.utc)
+        end = self.end_date.astimezone(dt_timezone.utc)
+        details = (self.description or '').strip()
+        if len(details) > 1000:  # keep the URL well within browser limits
+            details = details[:1000].rsplit(' ', 1)[0] + '…'
+        if page_url:
+            details = f'{details}\n\n{page_url}' if details else page_url
+        google = urlencode({
+            'action': 'TEMPLATE',
+            'text': self.title,
+            'dates': f"{start:%Y%m%dT%H%M%SZ}/{end:%Y%m%dT%H%M%SZ}",
+            'details': details,
+            'location': self.full_location,
+        })
+        outlook = urlencode({
+            'path': '/calendar/action/compose',
+            'rru': 'addevent',
+            'subject': self.title,
+            'startdt': start.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'enddt': end.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'body': details,
+            'location': self.full_location,
+        })
+        return {
+            'google': f'https://calendar.google.com/calendar/render?{google}',
+            'outlook': f'https://outlook.live.com/calendar/0/deeplink/compose?{outlook}',
+            'office365': f'https://outlook.office.com/calendar/0/deeplink/compose?{outlook}',
+        }
+
     @property
     def place_name(self):
         """Short "where": the venue name, or the one-off address."""

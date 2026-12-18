@@ -38,10 +38,30 @@
                     {% trans "Sign Up for a Role" %}
                     <span class="material-symbols-outlined">arrow_forward</span>
                 </a>
-                <a href="{% url 'event_download_ics' event.pk %}" class="btn btn-outline btn-lg btn-rounded">
-                    <span class="material-symbols-outlined">event</span>
-                    {% trans "Add to Calendar" %}
-                </a>
+                <details class="calendar-menu">
+                    <summary class="btn btn-outline btn-lg btn-rounded">
+                        <span class="material-symbols-outlined">event</span>
+                        {% trans "Add to Calendar" %}
+                        <span class="material-symbols-outlined calendar-menu-chevron">expand_more</span>
+                    </summary>
+                    <div class="calendar-menu-list">
+                        <a href="{{ calendar_links.google }}" target="_blank" rel="noopener">
+                            <span class="material-symbols-outlined">calendar_month</span>{% trans "Google Calendar" %}
+                        </a>
+                        <a href="{% url 'event_download_ics' event.pk %}">
+                            <span class="material-symbols-outlined">event_available</span>{% trans "Apple Calendar" %}
+                        </a>
+                        <a href="{{ calendar_links.outlook }}" target="_blank" rel="noopener">
+                            <span class="material-symbols-outlined">mail</span>{% trans "Outlook.com" %}
+                        </a>
+                        <a href="{{ calendar_links.office365 }}" target="_blank" rel="noopener">
+                            <span class="material-symbols-outlined">work</span>{% trans "Outlook (work or school)" %}
+                        </a>
+                        <a href="{% url 'event_download_ics' event.pk %}?download=1" download>
+                            <span class="material-symbols-outlined">download</span>{% trans "Other (.ics file)" %}
+                        </a>
+                    </div>
+                </details>
                 {% if cancellable_slots %}
                 <button type="button" class="btn btn-outline btn-lg btn-rounded" id="cancel-signup-open">
                     <span class="material-symbols-outlined">event_busy</span>
@@ -616,6 +636,15 @@
             });
         });
         anyway.addEventListener('click', () => leadDialog.close());
+    }
+
+    // Close the "Add to Calendar" menu on an outside click, Escape or once a choice is made.
+    const calendarMenu = document.querySelector('.calendar-menu');
+    if (calendarMenu) {
+        document.addEventListener('click', (e) => {
+            if (!calendarMenu.contains(e.target) || e.target.closest('.calendar-menu-list a')) calendarMenu.open = false;
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') calendarMenu.open = false; });
     }
 
     const cancelOpen = document.getElementById('cancel-signup-open');
