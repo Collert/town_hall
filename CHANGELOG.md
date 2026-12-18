@@ -2,6 +2,13 @@
 
 Release Please adds each new release at the top of this file, from the `feat:` and `fix:` commits since the last one.
 
+## [1.3.1](https://github.com/Collert/town_hall/compare/v1.3.0...v1.3.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **console:** no more empty space under a short section's pages in the side rail ([427388a](https://github.com/Collert/town_hall/commit/427388ae5c15f52b4727fe5e60eff83bab205f77))
+
 ## [1.3.0](https://github.com/Collert/town_hall/compare/v1.2.0...v1.3.0) (2026-12-16)
 
 
