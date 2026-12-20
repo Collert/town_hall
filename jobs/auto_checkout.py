@@ -55,8 +55,9 @@ def run(now=None, base_url=None):
     ended = 0
     for pk in list(open_shifts):
         with transaction.atomic():
-            # Claim it: re-read under a lock so two workers can't both end it
-            shift = (Shift.objects.select_for_update().filter(pk=pk, end_time__isnull=True)
+            # Claim it: re-read under a lock so two workers can't both end it. Only the shift's own
+            # row is locked: PostgreSQL refuses FOR UPDATE on the nullable joins of select_related
+            shift = (Shift.objects.select_for_update(of=('self',)).filter(pk=pk, end_time__isnull=True)
                      .select_related('event_role_slot__event', 'event_role_slot__role', 'user').first())
             if not shift:
                 continue
