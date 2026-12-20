@@ -33,14 +33,13 @@ def last_midnight(now=None):
 
 
 def _tell(shift):
-    """An in-app notification so the person knows, and can ask staff to fix the time."""
+    """An in-app notification so the person knows."""
     from base.models import Notification
     slot = shift.event_role_slot
     lang = getattr(getattr(shift.user, 'profile', None), 'language', '') or None
     with translation.override(lang or translation.get_language()):
         ended = formats.date_format(timezone.localtime(shift.end_time, timezone.get_default_timezone()), 'SHORT_DATETIME_FORMAT')
-        text = str(_('You forgot to check out of %(role)s at %(event)s, so your shift was ended at its scheduled time (%(time)s). '
-                     'If you worked longer, ask a coordinator to correct it.')) % {
+        text = str(_('You forgot to check out of %(role)s at %(event)s, so your shift was ended at its scheduled time (%(time)s).')) % {
             'role': slot.role.name, 'event': slot.event.title, 'time': ended,
         }
     Notification.objects.create(user=shift.user, message=text[:255])
