@@ -84,6 +84,7 @@ MIDDLEWARE = [
     'events.middleware.ShiftReminderMiddleware',
     'base.middleware.ProfileReminderMiddleware',
     'api.middleware.StaleShiftMiddleware',
+    'jobs.middleware.AutoCheckoutMiddleware',
     'switchboard.middleware.SwitchboardDeliveryMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
