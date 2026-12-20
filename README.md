@@ -116,6 +116,7 @@ To run the scheduled jobs from cron instead of relying on request-time middlewar
 python manage.py send_shift_reminders --base-url https://townhall.example.org
 python manage.py send_profile_reminders --base-url https://townhall.example.org
 python manage.py assign_shift_leads
+python manage.py auto_check_out --base-url https://townhall.example.org   # once a day, shortly after midnight
 ```
 
 ---

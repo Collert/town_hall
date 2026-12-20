@@ -398,6 +398,10 @@ The kiosk never signs volunteers into the website; it only records shifts.
   trained for. Stepping in this way is a **clutch cover** and earns bonus points.
 - At a venue kiosk, staff can only start shifts in permanent roles assigned to them.
 - When they leave, they sign in again and press **End Shift**.
+- If someone forgets to check out, Town Hall does it after midnight and records the check-out at
+  the shift's **scheduled end**, so extra time only counts for people who check out themselves.
+  They get a notification, and you can still correct the time by hand. A shift that runs past
+  midnight is closed the night after. Permanent-role shifts are never closed this way.
 - At an event, their screen shows the event supervisor. The call button opens a QR code; scanning
   it calls the supervisor from the volunteer's own phone.
 
