@@ -2,6 +2,24 @@
 
 Release Please adds each new release at the top of this file, from the `feat:` and `fix:` commits since the last one.
 
+## [1.5.0](https://github.com/Collert/town_hall/compare/v1.4.0...v1.5.0) (2026-12-20)
+
+
+### Features
+
+* **kiosk:** check out people who forgot to, at their shift's scheduled end ([20772cf](https://github.com/Collert/town_hall/commit/20772cf188c111cd2aa8d101c2c614d420757dec))
+* **kiosk:** check out people who forgot to, at their shift's scheduled end ([c479b6e](https://github.com/Collert/town_hall/commit/c479b6e630aa23bd6e697abcf27c688af216ac1e))
+
+
+### Bug Fixes
+
+* **events:** Add to Calendar opens your calendar instead of downloading a file ([8864ee0](https://github.com/Collert/town_hall/commit/8864ee0fc50d3252d0bc104bcf6e52c949677804))
+* **events:** Add to Calendar opens your calendar instead of downloading a file ([b52a8d0](https://github.com/Collert/town_hall/commit/b52a8d00c24aef2448f5b2eeb7a2496e8ec09ab8))
+* **events:** one-tap Add to Calendar in Safari on iPhone, iPad and Mac ([0a80e0f](https://github.com/Collert/town_hall/commit/0a80e0f44b551fecbfc699d3c62b0f45f5f7c039))
+* **kiosk:** automatic check-out no longer fails on PostgreSQL ([b4b40a0](https://github.com/Collert/town_hall/commit/b4b40a0302bc50d37dcd89d8ed51397079d5d849))
+* **kiosk:** automatic check-out no longer fails on PostgreSQL ([dd04a54](https://github.com/Collert/town_hall/commit/dd04a54f1ad7993f5200118aa1d732fc3115a26a))
+* **kiosk:** automatic check-out notice no longer suggests asking a coordinator to correct the time ([8cd200e](https://github.com/Collert/town_hall/commit/8cd200e4b5aff8752816f70f37a8d7c915c9f386))
+
 ## [1.4.0](https://github.com/Collert/town_hall/compare/v1.3.1...v1.4.0) (2026-12-18)
 
 
